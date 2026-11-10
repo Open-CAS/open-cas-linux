@@ -85,6 +85,7 @@ set_params_help = [
     r"seq-cutoff - Sequential cutoff parameters",
     r"prefetch - Prefetch policy parameters",
     r"prefetch-readahead - Prefetch readahead parameters",
+    r"dirty-limit - Dirty data limit parameters",
     r"cleaning - Cleaning policy parameters",
     r"promotion - Promotion policy parameters",
     r"promotion-nhit - Promotion policy NHIT parameters",
@@ -111,6 +112,13 @@ set_params_help = [
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-t  --threshold \<KiB\>                Readahead threshold - minimum sequential stream "
     r"bytes before prefetching \[KiB\]",
+    r"Options that are valid with --set-param \(-X\) --name \(-n\) dirty-limit are:",
+    r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
+    r"-p  --policy \<POLICY\>                Dirty limit policy\. Available policies: "
+    r"\{never|always\}",
+    r"-m  --max-dirty \<MiB\>                Maximum amount of dirty data in cache - "
+    r"writes over it that would make new cache lines dirty are written through, rewrites of "
+    r"dirty data are still written back \<0-cache size\>\[MiB\] \(default: 0 MiB\)",
     r"Options that are valid with --set-param \(-X\) --name \(-n\) cleaning are:",
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-p  --policy \<POLICY\>                Cleaning policy type\. Available policy types: "
@@ -157,6 +165,7 @@ get_params_help = [
     r"seq-cutoff - Sequential cutoff parameters",
     r"prefetch - Prefetch policy parameters",
     r"prefetch-readahead - Prefetch readahead parameters",
+    r"dirty-limit - Dirty data limit parameters",
     r"cleaning - Cleaning policy parameters",
     r"cleaning-alru - Cleaning policy ALRU parameters",
     r"cleaning-acp - Cleaning policy ACP parameters",
@@ -176,6 +185,9 @@ get_params_help = [
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-o  --output-format \<FORMAT\>         Output format: \{table|csv\}",
     r"Options that are valid with --get-param \(-G\) --name \(-n\) prefetch-readahead are:",
+    r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
+    r"-o  --output-format \<FORMAT\>         Output format: \{table|csv\}",
+    r"Options that are valid with --get-param \(-G\) --name \(-n\) dirty-limit are:",
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-o  --output-format \<FORMAT\>         Output format: \{table|csv\}",
     r"Options that are valid with --get-param \(-G\) --name \(-n\) cleaning are:",
