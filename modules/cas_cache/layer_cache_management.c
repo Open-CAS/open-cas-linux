@@ -1067,6 +1067,96 @@ out:
 	return result;
 }
 
+int cache_mngt_set_dirty_limit_policy(ocf_cache_t cache, uint32_t policy)
+{
+	int result;
+
+	result = _cache_mngt_lock_sync(cache);
+	if (result)
+		return result;
+
+	result = ocf_mngt_cache_set_dirty_limit_policy(cache, policy);
+	if (result)
+		goto out;
+
+	result = _cache_mngt_save_sync(cache);
+
+out:
+	ocf_mngt_cache_unlock(cache);
+	return result;
+}
+
+int cache_mngt_get_dirty_limit_policy(ocf_cache_t cache, uint32_t *policy)
+{
+	ocf_dirty_limit_policy ocf_policy;
+	int result;
+
+	result = _cache_mngt_read_lock_sync(cache);
+	if (result)
+		return result;
+
+	result = ocf_mngt_cache_get_dirty_limit_policy(cache, &ocf_policy);
+	if (!result)
+		*policy = ocf_policy;
+
+	ocf_mngt_cache_read_unlock(cache);
+	return result;
+}
+
+/*
+ * The dirty limit is set in MiB and kept by OCF in cache lines. Every cache
+ * line size divides a MiB, so the conversion is exact. The limit can be at
+ * most the cache size, so it always fits in the OCF cache line count.
+ */
+int cache_mngt_set_dirty_limit(ocf_cache_t cache, uint32_t max_dirty_mib)
+{
+	uint32_t lines_per_mib = MiB / ocf_cache_get_line_size(cache);
+	uint64_t max_lines = (uint64_t)max_dirty_mib * lines_per_mib;
+	int result;
+
+	result = _cache_mngt_lock_sync(cache);
+	if (result)
+		return result;
+
+	if (!ocf_cache_is_device_attached(cache)) {
+		result = -OCF_ERR_CACHE_DETACHED;
+		goto out;
+	}
+
+	if (max_lines > ocf_cache_get_line_count(cache)) {
+		result = -KCAS_ERR_DIRTY_LIMIT_EXCEEDS_CACHE_SIZE;
+		goto out;
+	}
+
+	result = ocf_mngt_cache_set_dirty_limit(cache, max_lines);
+	if (result)
+		goto out;
+
+	result = _cache_mngt_save_sync(cache);
+
+out:
+	ocf_mngt_cache_unlock(cache);
+	return result;
+}
+
+int cache_mngt_get_dirty_limit(ocf_cache_t cache, uint32_t *max_dirty_mib)
+{
+	uint32_t lines_per_mib = MiB / ocf_cache_get_line_size(cache);
+	uint32_t max_lines;
+	int result;
+
+	result = _cache_mngt_read_lock_sync(cache);
+	if (result)
+		return result;
+
+	result = ocf_mngt_cache_get_dirty_limit(cache, &max_lines);
+	if (!result)
+		*max_dirty_mib = max_lines / lines_per_mib;
+
+	ocf_mngt_cache_read_unlock(cache);
+	return result;
+}
+
 int cache_mngt_get_prefetch_policy(ocf_cache_t cache, ocf_pf_mask_t *mask)
 {
 	int result;
@@ -4281,6 +4371,13 @@ int cache_mngt_set_cache_params(struct kcas_set_cache_param *info)
 				ocf_pf_readahead, ocf_readahead_threshold,
 				info->param_value);
 		break;
+	case cache_param_dirty_limit_policy:
+		result = cache_mngt_set_dirty_limit_policy(cache,
+				info->param_value);
+		break;
+	case cache_param_dirty_limit_max_dirty:
+		result = cache_mngt_set_dirty_limit(cache, info->param_value);
+		break;
 	default:
 		result = -EINVAL;
 	}
@@ -4367,6 +4464,13 @@ int cache_mngt_get_cache_params(struct kcas_get_cache_param *info)
 		result = cache_mngt_get_prefetch_param(cache,
 				ocf_pf_readahead, ocf_readahead_threshold,
 				&info->param_value);
+		break;
+	case cache_param_dirty_limit_policy:
+		result = cache_mngt_get_dirty_limit_policy(cache,
+				&info->param_value);
+		break;
+	case cache_param_dirty_limit_max_dirty:
+		result = cache_mngt_get_dirty_limit(cache, &info->param_value);
 		break;
 	default:
 		result = -EINVAL;

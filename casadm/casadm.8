@@ -232,6 +232,7 @@ Name of parameters namespace.
 Available namespaces are:
 .br
 \fBseq-cutoff\fR - Sequential cutoff parameters.
+\fBdirty-limit\fR - Dirty data limit parameters.
 \fBcleaning\fR - Cleaning policy parameters.
 \fBcleaning-alru\fR - Cleaning policy ALRU parameters.
 \fBcleaning-acp\fR - Cleaning policy ACP parameters.
@@ -256,6 +257,26 @@ Amount of sequential data in KiB after which request is handled in pass-through 
 .TP
 .B -p, --seq-policy {always|full|never}
 Sequential cutoff policy to be used with a given core instance(s).
+
+.SH Options that are valid with --set-param (-X) --name (-n) dirty-limit are:
+
+.TP
+.B -i, --cache-id <ID>
+Identifier of cache instance <1-16384>.
+
+.TP
+.B -p, --policy {never|always}
+Dirty limit policy: \fBnever\fR (default) - the amount of dirty data is not
+limited; \fBalways\fR - the amount of dirty data is limited to \fB--max-dirty\fR.
+
+.TP
+.B -m, --max-dirty <MiB>
+Maximum amount of dirty data in cache in MiB <0-cache size> (default: 0), applied
+with the \fBalways\fR policy. While the cache holds that much dirty data, a write
+in a lazy write cache mode (Write-Back, Write-Only, Write-Through-First) that
+would make a cache line dirty is written through instead; a write to cache lines
+that are all dirty already is still written back. With 0 no data becomes dirty.
+It keeps the time needed to flush the cache bounded.
 
 .SH Options that are valid with --set-param (-X) --name (-n) cleaning are:
 
@@ -352,6 +373,7 @@ Name of parameters namespace.
 Available namespaces are:
 .br
 \fBseq-cutoff\fR - Sequential cutoff parameters.
+\fBdirty-limit\fR - Dirty data limit parameters.
 \fBcleaning\fR - Cleaning policy parameters.
 \fBcleaning-alru\fR - Cleaning policy ALRU parameters.
 \fBcleaning-acp\fR - Cleaning policy ACP parameters.
@@ -367,6 +389,16 @@ Identifier of cache instance <1-16384>.
 .TP
 .B -j, --core-id <ID>
 Identifier of core instance <0-4095> within given cache instance.
+
+.TP
+.B -o, --output-format {table|csv}
+Defines output format for parameter list. It can be either \fBtable\fR (default) or \fBcsv\fR.
+
+.SH Options that are valid with --get-param (-G) --name (-n) dirty-limit are:
+
+.TP
+.B -i, --cache-id <ID>
+Identifier of cache instance <1-16384>.
 
 .TP
 .B -o, --output-format {table|csv}

@@ -1,5 +1,6 @@
 /*
 * Copyright(c) 2012-2021 Intel Corporation
+* Copyright(c) 2026 Unvertical
 * SPDX-License-Identifier: BSD-3-Clause
 */
 
@@ -78,6 +79,7 @@ static struct cas_error_map_entry cas_error_map[] = {
 	{ KCAS_ERR_WAITING_INTERRUPTED,		EINTR	},
 	{ KCAS_ERR_CORE_IN_ACTIVE_STATE,	ENODEV	},
 	{ KCAS_ERR_INACTIVE_CORE_IS_DIRTY,	ENODEV	},
+	{ KCAS_ERR_DIRTY_LIMIT_EXCEEDS_CACHE_SIZE, EINVAL },
 };
 
 /*******************************************/

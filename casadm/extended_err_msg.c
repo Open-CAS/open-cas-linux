@@ -304,6 +304,10 @@ struct {
 		"continue, please use --force option.\nWarning: the data will be lost"
 	},
 	{
+		KCAS_ERR_DIRTY_LIMIT_EXCEEDS_CACHE_SIZE,
+		"Dirty data limit exceeds the cache size"
+	},
+	{
 		KCAS_ERR_STANDBY_DETACHED,
 		"Cache device is already in standby detached state."
 	},

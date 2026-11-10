@@ -32,6 +32,14 @@ int cache_mngt_get_promotion_param(ocf_cache_t cache, ocf_promotion_t type,
 
 int cache_mngt_set_prefetch_policy(ocf_cache_t cache, ocf_pf_mask_t mask);
 
+int cache_mngt_set_dirty_limit_policy(ocf_cache_t cache, uint32_t policy);
+
+int cache_mngt_get_dirty_limit_policy(ocf_cache_t cache, uint32_t *policy);
+
+int cache_mngt_set_dirty_limit(ocf_cache_t cache, uint32_t max_dirty_mib);
+
+int cache_mngt_get_dirty_limit(ocf_cache_t cache, uint32_t *max_dirty_mib);
+
 int cache_mngt_get_prefetch_policy(ocf_cache_t cache, ocf_pf_mask_t *mask);
 
 int cache_mngt_set_prefetch_param(ocf_cache_t cache, ocf_pf_id_t pf_id,
