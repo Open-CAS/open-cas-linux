@@ -74,6 +74,8 @@ struct kcas_start_cache {
 
 	uint8_t force; /**< should force option be used? */
 
+	uint8_t buffering_mode; /* buffering mode */
+
 	uint64_t min_free_ram; /**< Minimum free RAM memory for cache metadata */
 
 	int ext_err_code;
@@ -189,6 +191,8 @@ struct kcas_cache_info {
 
 	struct ocf_cache_info info;
 
+	uint8_t buffering_mode;
+
 	int ext_err_code;
 };
 
@@ -207,6 +211,14 @@ struct kcas_core_info {
 	ocf_core_state_t state;
 
 	bool exp_obj_exists;
+
+	/** Error of a failed session end or last close flush, kept until
+	 * the core is clean, 0 if none
+	 */
+	int flush_error;
+
+	/** The flush_error is of a last close, not of a session end */
+	bool flush_error_last_close;
 
 	int ext_err_code;
 };
@@ -347,6 +359,10 @@ enum kcas_cache_param_id {
 	cache_param_prefetch_readahead_threshold,
 	cache_param_dirty_limit_policy,
 	cache_param_dirty_limit_max_dirty,
+	cache_param_buffering_session_end_flush,
+	cache_param_buffering_last_close_purge,
+	cache_param_buffering_checkpoint_target,
+	cache_param_buffering_checkpoint_order,
 	cache_param_id_max,
 };
 
@@ -623,7 +639,13 @@ enum kcas_error {
 	/** Zoned device or logical block size above 4 KiB */
 	KCAS_ERR_DEVICE_NOT_SUPPORTED,
 
-	KCAS_ERR_MAX = KCAS_ERR_DEVICE_NOT_SUPPORTED,
+	/** Operation not supported in buffering mode */
+	KCAS_ERR_BUFFERING_MODE,
+
+	/** Cache is not in buffering mode */
+	KCAS_ERR_NOT_BUFFERING_MODE,
+
+	KCAS_ERR_MAX = KCAS_ERR_NOT_BUFFERING_MODE,
 };
 
 #endif

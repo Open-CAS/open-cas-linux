@@ -62,6 +62,9 @@ struct cache_priv {
 	uint64_t core_id_bitmap[DIV_ROUND_UP(OCF_CORE_NUM, 8*sizeof(uint64_t))];
 	struct cas_classifier *classifier;
 	struct _cache_mngt_stop_context *stop_context;
+	bool buffering_mode;
+	bool session_end_flush;
+	bool last_close_purge;
 	ocf_queue_t mngt_queue;
 	void *attach_context;
 	struct cas_priv_top priv_top;

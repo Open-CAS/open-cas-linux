@@ -26,6 +26,16 @@ struct cas_priv_top {
 
 	uint32_t expobj_locked : 1;
 		/*!< Non zero value indicates data exported object is locked */
+
+	struct mutex session_lock;
+	unsigned int sessions;
+		/*!< I/O path sessions bound to the core (buffering mode) */
+
+	int flush_error;
+	bool flush_error_last_close;
+		/*!< Failed flush of a session end or last close, which can't
+		 * return it: kept for casadm until the core is clean
+		 */
 };
 
 static inline struct cas_priv_top *cas_get_priv_top(ocf_core_t core)
@@ -44,6 +54,9 @@ int kcas_core_create_exported_object(ocf_core_t core);
 int kcas_core_destroy_exported_object(ocf_core_t core);
 int kcas_core_deposit_exported_object(ocf_core_t core);
 int kcas_core_claim_exported_object(ocf_core_t core);
+
+int kcas_core_get_id_by_disk(struct gendisk *gd, uint16_t *cache_id,
+		uint16_t *core_id);
 
 int kcas_cache_destroy_all_core_exported_objects(ocf_cache_t cache);
 

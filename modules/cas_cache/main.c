@@ -7,6 +7,7 @@
 
 #include "cas_cache.h"
 #include "service_ui_netlink.h"
+#include "io_checkpoint.h"
 
 /* Layer information. */
 MODULE_AUTHOR("Intel(R) Corporation");
@@ -107,11 +108,20 @@ static int __init cas_init_module(void)
 		goto error_init_netlink;
 	}
 
+	result = cas_io_device_init();
+	if (result) {
+		printk(KERN_ERR OCF_PREFIX_SHORT
+				"Cannot initialize I/O path device\n");
+		goto error_init_io_device;
+	}
+
 	printk(KERN_INFO "%s Version %s (%s)::Module loaded successfully\n",
 		OCF_PREFIX_LONG, CAS_VERSION, CAS_KERNEL);
 
 	return 0;
 
+error_init_io_device:
+	cas_nl_deinit();
 error_init_netlink:
 	cas_ctrl_device_deinit();
 error_init_device:
@@ -124,6 +134,7 @@ module_init(cas_init_module);
 
 static void __exit cas_exit_module(void)
 {
+	cas_io_device_deinit();
 	cas_nl_deinit();
 	cas_ctrl_device_deinit();
 	cas_cleanup_context();

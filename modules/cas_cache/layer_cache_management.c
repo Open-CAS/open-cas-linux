@@ -1539,6 +1539,8 @@ static void _cache_mngt_add_core_complete(ocf_cache_t cache,
 
 static void _cache_mngt_generic_complete(void *priv, int error);
 
+static void _cache_mngt_core_buffering_init(ocf_core_t core);
+
 int cache_mngt_add_core_to_cache(const char *cache_name, size_t name_len,
 		struct ocf_mngt_core_config *cfg,
 		struct kcas_insert_core *cmd_info)
@@ -1606,6 +1608,11 @@ int cache_mngt_add_core_to_cache(const char *cache_name, size_t name_len,
 	wait_for_completion(&add_context.cmpl);
 	if (result)
 		goto error_after_lock;
+
+	/* Before creating the exported object, so no data of the core gets
+	 * dirty without a session
+	 */
+	_cache_mngt_core_buffering_init(core);
 
 	result = kcas_core_create_exported_object(core);
 	if (result)
@@ -1778,6 +1785,13 @@ static void _cache_mngt_remove_core_fallback(ocf_cache_t cache, ocf_core_t core)
 			ocf_core_get_name(core));
 }
 
+static bool _cache_mngt_core_has_sessions(ocf_core_t core)
+{
+	struct cas_priv_top *priv_top = cas_get_priv_top(core);
+
+	return priv_top && priv_top->sessions;
+}
+
 static int _cache_mngt_remove_core_prepare(ocf_cache_t cache, ocf_core_t core,
 		struct kcas_remove_core *cmd)
 {
@@ -1788,6 +1802,9 @@ static int _cache_mngt_remove_core_prepare(ocf_cache_t cache, ocf_core_t core,
 
 	if (!core_active)
 		return -OCF_ERR_CORE_IN_INACTIVE_STATE;
+
+	if (_cache_mngt_core_has_sessions(core))
+		return -KCAS_ERR_DEV_PENDING;
 
 	result = kcas_core_destroy_exported_object(core);
 	if (result)
@@ -2225,6 +2242,11 @@ int cache_mngt_create_cache_cfg(struct ocf_mngt_cache_config *cfg,
 					"loading cache is forbidden\n");
 			return -OCF_ERR_INVAL;
 		}
+		if (cmd->buffering_mode) {
+			printk(KERN_WARNING "Specifying buffering mode while "
+					"loading cache is forbidden\n");
+			return -OCF_ERR_INVAL;
+		}
 	} else if (cmd->cache_id == OCF_CACHE_ID_INVALID) {
 		cache_id = find_free_cache_id(cas_ctx);
 		if (cache_id == OCF_CACHE_ID_INVALID)
@@ -2251,7 +2273,7 @@ int cache_mngt_create_cache_cfg(struct ocf_mngt_cache_config *cfg,
 	cfg->pt_unaligned_io = !unaligned_io;
 	cfg->use_submit_io_fast = !use_io_scheduler;
 	cfg->locked = true;
-	cfg->metadata_volatile = false;
+	cfg->metadata_volatile = !!cmd->buffering_mode;
 
 	cfg->backfill.max_queue_size = max_writeback_queue_size;
 	cfg->backfill.queue_unblock_size = writeback_queue_unblock_size;
@@ -3078,6 +3100,9 @@ int cache_mngt_init_instance(struct ocf_mngt_cache_config *cfg,
 
 	cache_priv = ocf_cache_get_priv(cache);
 	cache_priv->attach_context = context;
+	cache_priv->buffering_mode = !!cmd->buffering_mode;
+	cache_priv->session_end_flush = true;
+	cache_priv->last_close_purge = true;
 
 	switch (cmd->init_cache) {
 	case CACHE_INIT_NEW:
@@ -3382,6 +3407,315 @@ static int cache_mngt_get_seq_detect_promotion_threshold(ocf_core_t core,
 	return result;
 }
 
+static bool _cache_mngt_is_buffering(ocf_cache_t cache)
+{
+	struct cache_priv *cache_priv = ocf_cache_get_priv(cache);
+
+	return cache_priv && cache_priv->buffering_mode;
+}
+
+static void _cache_mngt_wait_long(struct completion *cmpl)
+{
+	/* Wake up now and then not to be reported as a hung task */
+	while (!wait_for_completion_timeout(cmpl, 10 * HZ))
+		;
+}
+
+static void _cache_mngt_sync_cache_complete(ocf_cache_t cache, void *priv,
+		int error)
+{
+	struct _cache_mngt_sync_context *context = priv;
+
+	*context->result = error;
+	complete(&context->cmpl);
+}
+
+static void _cache_mngt_sync_core_complete(ocf_core_t core, void *priv,
+		int error)
+{
+	struct _cache_mngt_sync_context *context = priv;
+
+	*context->result = error;
+	complete(&context->cmpl);
+}
+
+/*
+ * Not interrupted, neither by signals nor by --interrupt-flushing
+ */
+static int _cache_mngt_core_flush_long(ocf_core_t core, bool purge)
+{
+	struct _cache_mngt_sync_context context;
+	int result;
+
+	do {
+		init_completion(&context.cmpl);
+		context.result = &result;
+		if (purge) {
+			ocf_mngt_core_purge(core, false,
+					_cache_mngt_sync_core_complete,
+					&context);
+		} else {
+			ocf_mngt_core_flush(core, false,
+					_cache_mngt_sync_core_complete,
+					&context);
+		}
+		_cache_mngt_wait_long(&context.cmpl);
+
+		if (purge && result == -OCF_ERR_AGAIN)
+			usleep_range(10000, 20000);
+	} while (purge && result == -OCF_ERR_AGAIN);
+
+	return result;
+}
+
+/*
+ * Read lock not interrupted by signals, for the release paths, which run in
+ * exiting processes too. The caller keeps the cache from stopping, so taking
+ * the lock can only run out of memory.
+ */
+static void _cache_mngt_read_lock_long(ocf_cache_t cache)
+{
+	struct _cache_mngt_sync_context context;
+	int result;
+
+	context.result = &result;
+
+	while (true) {
+		init_completion(&context.cmpl);
+		ocf_mngt_cache_read_lock(cache, _cache_mngt_sync_cache_complete,
+				&context);
+		_cache_mngt_wait_long(&context.cmpl);
+
+		if (!result)
+			return;
+
+		msleep(100);
+	}
+}
+
+/*
+ * The caller holds the disk open. If it's the exported object of the core,
+ * the core can't be removed nor its cache stopped until the session is
+ * counted, and from then on until it's unbound (see
+ * kcas_volume_destroy_exported_object()). Disk names are unique, so another
+ * disk with the name of the exported object means the core has none. No cache
+ * lock: a bind and a checkpoint don't wait for management.
+ */
+int cache_mngt_core_session_bind(struct gendisk *disk, uint16_t cache_id,
+		uint16_t core_id, ocf_core_t *core)
+{
+	struct cas_priv_top *priv_top;
+	ocf_cache_t cache;
+	int result = -EOPNOTSUPP;
+
+	if (mngt_get_cache_by_id(cas_ctx, cache_id, &cache))
+		return -EOPNOTSUPP;
+
+	if (!_cache_mngt_is_buffering(cache) ||
+			get_core_by_id(cache, core_id, core) ||
+			!cas_core_exp_obj_exists(*core)) {
+		goto put;
+	}
+
+	priv_top = cas_get_priv_top(*core);
+	if (cas_exp_obj_get_gendisk(priv_top->exp_obj) != disk)
+		goto put;
+
+	mutex_lock(&priv_top->session_lock);
+	if (priv_top->sessions++ == 0)
+		ocf_mngt_core_set_no_dirty(*core, false);
+	mutex_unlock(&priv_top->session_lock);
+	result = 0;
+
+put:
+	ocf_mngt_cache_put(cache);
+	return result;
+}
+
+static void _cache_mngt_core_set_flush_error(ocf_core_t core, int result,
+		bool last_close)
+{
+	struct cas_priv_top *priv_top = cas_get_priv_top(core);
+
+	WRITE_ONCE(priv_top->flush_error_last_close, last_close);
+	WRITE_ONCE(priv_top->flush_error, result);
+}
+
+static void _cache_mngt_core_session_end(ocf_core_t core)
+{
+	ocf_cache_t cache = ocf_core_get_cache(core);
+	struct cache_priv *cache_priv = ocf_cache_get_priv(cache);
+	int result;
+
+	ocf_mngt_core_set_no_dirty(core, true);
+
+	if (!cache_priv->session_end_flush ||
+			!ocf_cache_is_device_attached(cache)) {
+		return;
+	}
+
+	printk(KERN_INFO "Flushing %s in cache %s after its last session\n",
+			ocf_core_get_name(core), ocf_cache_get_name(cache));
+
+	result = _cache_mngt_core_flush_long(core, false);
+	_cache_mngt_core_set_flush_error(core, result, false);
+	if (result) {
+		printk(KERN_ERR "Failed to flush %s in cache %s after its "
+				"last session (%d)\n",
+				ocf_core_get_name(core),
+				ocf_cache_get_name(cache), result);
+	} else {
+		printk(KERN_INFO "Flushed %s in cache %s after its last "
+				"session\n", ocf_core_get_name(core),
+				ocf_cache_get_name(cache));
+	}
+}
+
+void cache_mngt_core_session_unbind(ocf_core_t core)
+{
+	ocf_cache_t cache = ocf_core_get_cache(core);
+	struct cas_priv_top *priv_top = cas_get_priv_top(core);
+
+	_cache_mngt_read_lock_long(cache);
+
+	mutex_lock(&priv_top->session_lock);
+	if (--priv_top->sessions == 0)
+		_cache_mngt_core_session_end(core);
+	mutex_unlock(&priv_top->session_lock);
+
+	ocf_mngt_cache_read_unlock(cache);
+}
+
+static void _cache_mngt_core_buffering_init(ocf_core_t core)
+{
+	if (_cache_mngt_is_buffering(ocf_core_get_cache(core)))
+		ocf_mngt_core_set_no_dirty(core, true);
+}
+
+/*
+ * Last close of the exported object of a core in buffering mode: drop what
+ * the cache holds of the core - flush it, then invalidate it - the way the
+ * page cache of a block device is dropped on its last close, so that a later
+ * open doesn't read what another host has overwritten meanwhile. With last
+ * close purge disabled only flush it, keeping the clean data for the next
+ * open. Synchronous: once the close (unmount) returns, the data is on the core.
+ */
+int cache_mngt_core_last_close(ocf_core_t core)
+{
+	ocf_cache_t cache = ocf_core_get_cache(core);
+	struct cache_priv *cache_priv = ocf_cache_get_priv(cache);
+	bool purge;
+	int result;
+
+	/* Checked before taking the lock: disconnect, refused in buffering mode
+	 * only, waits for the last close with the cache locked
+	 */
+	if (!_cache_mngt_is_buffering(cache))
+		return 0;
+
+	_cache_mngt_read_lock_long(cache);
+
+	/* Detached: the cache holds nothing */
+	if (!ocf_cache_is_device_attached(cache)) {
+		ocf_mngt_cache_read_unlock(cache);
+		return 0;
+	}
+
+	purge = cache_priv->last_close_purge;
+	result = _cache_mngt_core_flush_long(core, purge);
+	_cache_mngt_core_set_flush_error(core, result, true);
+
+	ocf_mngt_cache_read_unlock(cache);
+
+	if (result) {
+		printk(KERN_ERR "Failed to %s %s in cache %s on its last "
+				"close (%d)\n",
+				purge ? "purge" : "flush",
+				ocf_core_get_name(core),
+				ocf_cache_get_name(cache), result);
+	}
+
+	return result;
+}
+
+static int _cache_mngt_set_buffering_param(ocf_cache_t cache,
+		enum kcas_cache_param_id id, uint32_t value)
+{
+	struct cache_priv *cache_priv = ocf_cache_get_priv(cache);
+	int result;
+
+	if (!_cache_mngt_is_buffering(cache))
+		return -KCAS_ERR_NOT_BUFFERING_MODE;
+
+	result = _cache_mngt_lock_sync(cache);
+	if (result)
+		return result;
+
+	switch (id) {
+	case cache_param_buffering_session_end_flush:
+		if (value > 1) {
+			result = -EINVAL;
+			break;
+		}
+		cache_priv->session_end_flush = value;
+		break;
+	case cache_param_buffering_last_close_purge:
+		if (value > 1) {
+			result = -EINVAL;
+			break;
+		}
+		cache_priv->last_close_purge = value;
+		break;
+	case cache_param_buffering_checkpoint_target:
+		result = ocf_mngt_cache_set_checkpoint_target(cache, value);
+		break;
+	case cache_param_buffering_checkpoint_order:
+		result = ocf_mngt_cache_set_checkpoint_order(cache, value);
+		break;
+	default:
+		result = -EINVAL;
+	}
+
+	ocf_mngt_cache_unlock(cache);
+	return result;
+}
+
+static int _cache_mngt_get_buffering_param(ocf_cache_t cache,
+		enum kcas_cache_param_id id, uint32_t *value)
+{
+	struct cache_priv *cache_priv = ocf_cache_get_priv(cache);
+	ocf_checkpoint_order order;
+	int result;
+
+	if (!_cache_mngt_is_buffering(cache))
+		return -KCAS_ERR_NOT_BUFFERING_MODE;
+
+	result = _cache_mngt_read_lock_sync(cache);
+	if (result)
+		return result;
+
+	switch (id) {
+	case cache_param_buffering_session_end_flush:
+		*value = cache_priv->session_end_flush;
+		break;
+	case cache_param_buffering_last_close_purge:
+		*value = cache_priv->last_close_purge;
+		break;
+	case cache_param_buffering_checkpoint_target:
+		result = ocf_mngt_cache_get_checkpoint_target(cache, value);
+		break;
+	case cache_param_buffering_checkpoint_order:
+		result = ocf_mngt_cache_get_checkpoint_order(cache, &order);
+		*value = order;
+		break;
+	default:
+		result = -EINVAL;
+	}
+
+	ocf_mngt_cache_read_unlock(cache);
+	return result;
+}
+
 static int _cache_flush_with_lock(ocf_cache_t cache)
 {
 	int result = 0;
@@ -3495,6 +3829,12 @@ int cache_mngt_detach_cache(const char *cache_name, size_t name_len)
 	if (status)
 		goto err_get_cache;
 
+	/* A detached cache can't take checkpoints of its cores */
+	if (_cache_mngt_is_buffering(cache)) {
+		status = -KCAS_ERR_BUFFERING_MODE;
+		goto err_flush;
+	}
+
 	if (ocf_cache_is_device_attached(cache) &&
 			!ocf_cache_is_standby(cache)) {
 		status = _cache_flush_with_lock(cache);
@@ -3537,6 +3877,7 @@ err_int:
 int cache_mngt_exit_instance(const char *cache_name, size_t name_len, int flush)
 {
 	ocf_cache_t cache;
+	ocf_core_t core;
 	struct cache_priv *cache_priv;
 	ocf_queue_t mngt_queue;
 	int status = 0, flush_status = 0;
@@ -3566,6 +3907,17 @@ int cache_mngt_exit_instance(const char *cache_name, size_t name_len, int flush)
 	status = _cache_mngt_lock_sync(cache);
 	if (status)
 		goto put;
+
+	ocf_core_for_each(core, cache, true) {
+		if (_cache_mngt_core_has_sessions(core)) {
+			printk(KERN_WARNING "Stopping %s failed - %s has an "
+					"I/O path session bound\n",
+					ocf_cache_get_name(cache),
+					ocf_core_get_name(core));
+			status = -KCAS_ERR_DEV_PENDING;
+			goto unlock;
+		}
+	}
 
 	cache_priv = ocf_cache_get_priv(cache);
 	mngt_queue = cache_priv->mngt_queue;
@@ -3804,6 +4156,12 @@ int cache_mngt_disconnect_cache(const char *cache_name, size_t name_len,
 	if (ocf_cache_is_incomplete(cache)) {
 		ocf_mngt_cache_put(cache);
 		return -OCF_ERR_CACHE_IN_INCOMPLETE_STATE;
+	}
+
+	/* The cache would have to be loaded by the reconnect */
+	if (_cache_mngt_is_buffering(cache)) {
+		ocf_mngt_cache_put(cache);
+		return -KCAS_ERR_BUFFERING_MODE;
 	}
 
 	cache_priv = ocf_cache_get_priv(cache);
@@ -4216,6 +4574,8 @@ int cache_mngt_get_info(struct kcas_cache_info *info)
 	if (result)
 		goto unlock;
 
+	info->buffering_mode = _cache_mngt_is_buffering(cache);
+
 	if (info->info.attached && !info->info.standby_detached) {
 		uuid = ocf_cache_get_uuid(cache);
 		BUG_ON(!uuid);
@@ -4274,6 +4634,7 @@ int cache_mngt_get_core_info(struct kcas_core_info *info)
 {
 	ocf_cache_t cache;
 	ocf_core_t core;
+	struct cas_priv_top *priv_top;
 	const struct ocf_volume_uuid *uuid;
 	int result;
 
@@ -4304,6 +4665,17 @@ int cache_mngt_get_core_info(struct kcas_core_info *info)
 
 	info->state = ocf_core_get_state(core);
 	info->exp_obj_exists = cas_core_exp_obj_exists(core);
+
+	priv_top = cas_get_priv_top(core);
+	if (priv_top) {
+		if (READ_ONCE(priv_top->flush_error) &&
+				!ocf_mngt_core_is_dirty(core)) {
+			WRITE_ONCE(priv_top->flush_error, 0);
+		}
+		info->flush_error = READ_ONCE(priv_top->flush_error);
+		info->flush_error_last_close =
+				READ_ONCE(priv_top->flush_error_last_close);
+	}
 
 unlock:
 	ocf_mngt_cache_read_unlock(cache);
@@ -4478,6 +4850,13 @@ int cache_mngt_set_cache_params(struct kcas_set_cache_param *info)
 	case cache_param_dirty_limit_max_dirty:
 		result = cache_mngt_set_dirty_limit(cache, info->param_value);
 		break;
+	case cache_param_buffering_session_end_flush:
+	case cache_param_buffering_last_close_purge:
+	case cache_param_buffering_checkpoint_target:
+	case cache_param_buffering_checkpoint_order:
+		result = _cache_mngt_set_buffering_param(cache, info->param_id,
+				info->param_value);
+		break;
 	default:
 		result = -EINVAL;
 	}
@@ -4571,6 +4950,13 @@ int cache_mngt_get_cache_params(struct kcas_get_cache_param *info)
 		break;
 	case cache_param_dirty_limit_max_dirty:
 		result = cache_mngt_get_dirty_limit(cache, &info->param_value);
+		break;
+	case cache_param_buffering_session_end_flush:
+	case cache_param_buffering_last_close_purge:
+	case cache_param_buffering_checkpoint_target:
+	case cache_param_buffering_checkpoint_order:
+		result = _cache_mngt_get_buffering_param(cache, info->param_id,
+				&info->param_value);
 		break;
 	default:
 		result = -EINVAL;

@@ -338,6 +338,7 @@ done
 %dir /etc/opencas/
 %dir /usr/lib/opencas/
 %dir /var/lib/opencas
+%dir /usr/include/opencas
 %config /etc/opencas/opencas.conf
 /etc/opencas/ioclass-config.csv
 /etc/dracut.conf.d/opencas.conf
@@ -355,6 +356,7 @@ done
 /usr/share/man/man5/opencas.conf.5.gz
 /usr/share/man/man8/casadm.8.gz
 /usr/share/man/man8/casctl.8.gz
+/usr/include/opencas/cas_io.h
 %ghost /var/log/opencas.log
 %ghost /usr/lib/opencas/opencas.pyc
 %ghost /usr/lib/opencas/opencas.pyo

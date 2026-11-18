@@ -11,6 +11,7 @@ PWD:=$(shell pwd)
 MODULESDIR:=$(PWD)/../modules
 METADATA_DIR:=$(PWD)/../.metadata
 BINARY_PATH = /usr/sbin
+INCLUDE_PATH = /usr/include/opencas
 
 VERSION_FILE := $(METADATA_DIR)/cas_version
 
@@ -181,10 +182,13 @@ install_files:
 	@echo "Installing casadm"
 	@install -m 755 -D $(TARGET) $(DESTDIR)$(BINARY_PATH)/$(TARGET)
 	@install -m 644 -D $(TARGET).8.gz $(DESTDIR)/usr/share/man/man8/$(TARGET).8.gz
+	@install -m 644 -D $(MODULESDIR)/include/cas_io.h $(DESTDIR)$(INCLUDE_PATH)/cas_io.h
 
 uninstall:
 	@echo "Uninstalling casadm"
 	$(call remove-file,$(DESTDIR)$(BINARY_PATH)/$(TARGET))
 	$(call remove-file,$(DESTDIR)/usr/share/man/man8/$(TARGET).8.gz)
+	$(call remove-file,$(DESTDIR)$(INCLUDE_PATH)/cas_io.h)
+	$(call remove-directory,$(DESTDIR)$(INCLUDE_PATH))
 
 .PHONY: clean distclean all sync build install uninstall

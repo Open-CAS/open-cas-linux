@@ -482,10 +482,18 @@ static void blkdev_core_submit_bio(struct cas_exp_obj *exp_obj, struct bio *bio)
 	blkdev_submit_bio(priv_top, bio);
 }
 
+static int blkdev_core_last_close(struct cas_exp_obj *exp_obj)
+{
+	ocf_core_t core = cas_exp_obj_get_priv(exp_obj);
+
+	return cache_mngt_core_last_close(core);
+}
+
 static struct cas_exp_obj_ops kcas_core_exp_obj_ops = {
 	.set_geometry = blkdev_core_set_geometry,
 	.set_queue_limits = blkdev_core_set_queue_limits,
 	.submit_bio = blkdev_core_submit_bio,
+	.last_close = blkdev_core_last_close,
 };
 
 static int blkdev_cache_set_geometry(struct cas_exp_obj *exp_obj)
@@ -558,7 +566,6 @@ static struct cas_exp_obj_ops kcas_cache_exp_obj_ops = {
  * Exported object management functions *
  ****************************************/
 
-
 static const char *get_cache_id_string(ocf_cache_t cache)
 {
 	return ocf_cache_get_name(cache) + sizeof("cache") - 1;
@@ -567,6 +574,15 @@ static const char *get_cache_id_string(ocf_cache_t cache)
 static const char *get_core_id_string(ocf_core_t core)
 {
 	return ocf_core_get_name(core) + sizeof("core") - 1;
+}
+
+int kcas_core_get_id_by_disk(struct gendisk *gd, uint16_t *cache_id,
+		uint16_t *core_id)
+{
+	if (sscanf(gd->disk_name, "cas%hu-%hu", cache_id, core_id) != 2)
+		return -EINVAL;
+
+	return 0;
 }
 
 static int kcas_create_exported_object(struct cas_priv_top *priv_top,
@@ -620,6 +636,12 @@ static int kcas_volume_destroy_exported_object(struct cas_priv_top *priv_top)
 	else if (result)
 		return result;
 
+	/* Sessions are bound through openers, so none is bound from now on */
+	if (READ_ONCE(priv_top->sessions)) {
+		cas_exp_obj_unlock(priv_top->exp_obj);
+		return -KCAS_ERR_DEV_PENDING;
+	}
+
 	result = cas_exp_obj_dismantle(priv_top->exp_obj);
 	if (result)
 		goto err;
@@ -653,6 +675,8 @@ int kcas_core_create_exported_object(ocf_core_t core)
 	priv_top = vzalloc(sizeof(*priv_top));
 	if (!priv_top)
 		return -ENOMEM;
+
+	mutex_init(&priv_top->session_lock);
 
 	snprintf(dev_name, DISK_NAME_LEN, "cas%s-%s",
 			get_cache_id_string(cache),
@@ -719,6 +743,8 @@ int kcas_core_claim_exported_object(ocf_core_t core)
 	priv_top = vzalloc(sizeof(*priv_top));
 	if (!priv_top)
 		return -ENOMEM;
+
+	mutex_init(&priv_top->session_lock);
 
 	priv_top->front_volume = ocf_core_get_front_volume(core);
 	ocf_core_set_priv(core, priv_top);
@@ -793,6 +819,17 @@ int kcas_cache_destroy_all_core_exported_objects(ocf_cache_t cache)
 		}
 
 		priv_top->expobj_locked = true;
+
+		/* Sessions are bound through openers, so none is bound from
+		 * now on
+		 */
+		if (READ_ONCE(priv_top->sessions)) {
+			printk(KERN_WARNING
+				"Stopping %s failed - I/O path session bound\n",
+				_get_disk_name(priv_top->exp_obj));
+			result = -KCAS_ERR_DEV_PENDING;
+			break;
+		}
 	}
 
 	if (result) {
