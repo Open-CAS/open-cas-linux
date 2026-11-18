@@ -2,6 +2,7 @@
 #
 # Copyright(c) 2012-2021 Intel Corporation
 # Copyright(c) 2025 Huawei Technologies Co., Ltd.
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
@@ -28,7 +29,7 @@ for cache in config.caches.values():
     if sys.argv[1] == os.path.realpath(cache.device):
         try:
             opencas.wait_for_cas_ctrl()
-            opencas.start_cache(cache, True)
+            opencas.load_cache(cache)
         except opencas.casadm.CasadmError as e:
             sl.syslog(sl.LOG_WARNING,
                       f'Unable to load cache {cache.cache_id} ({cache.device}). '
@@ -39,7 +40,7 @@ for cache in config.caches.values():
         if sys.argv[1] == os.path.realpath(core.device):
             try:
                 opencas.wait_for_cas_ctrl()
-                opencas.add_core(core, True)
+                opencas.attach_core(core, cache)
             except opencas.casadm.CasadmError as e:
                 sl.syslog(sl.LOG_WARNING,
                           f'Unable to attach core {core.device} from cache {cache.cache_id}. '

@@ -26,7 +26,7 @@ Cache device <DEVICE>
 .br
 Cache mode {wt|wb|wa|pt|wo}
 .br
-Extra fields (optional) ioclass_file=<file>,cleaning_policy=<alru,nop>,promotion_policy=<always,nhit>,target_failover_state=<active,standby>
+Extra fields (optional) ioclass_file=<file>,cleaning_policy=<alru,nop>,promotion_policy=<always,nhit>,target_failover_state=<active,standby>,buffering_mode=<true,false>,session_end_flush=<enabled,disabled>,last_close_purge=<enabled,disabled>,checkpoint_target=<1-100>,checkpoint_order=<sequential,spread>
 .RE
 .TP
 \fB[cores]\fR   Cores configuration. Following columns are required:
@@ -47,6 +47,8 @@ Extra fields (optional) lazy_startup=<true,false>
 Referencing devices via /dev/sd* is prohibited because may result in cache misconfiguration after system reboot due to change(s) in drive order. It is allowed to use /dev/cas*-* as a device path.
 .TP
 2) To specify use of the IC Classification file, place ioclass_file=path/to/file.csv in caches configuration section under Extra fields (optional)
+.TP
+3) A cache with buffering_mode=true is started with casadm --start-cache --buffering-mode. It is never loaded: on every startup it is started anew, and its cores are added to it. session_end_flush, last_close_purge, checkpoint_target and checkpoint_order, valid only with buffering_mode=true, set the buffering mode parameters (casadm --set-param --name buffering) on every startup.
 
 
 .SH FILES

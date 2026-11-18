@@ -74,6 +74,8 @@ struct kcas_start_cache {
 
 	uint8_t force; /**< should force option be used? */
 
+	uint8_t buffering_mode; /* buffering mode */
+
 	uint64_t min_free_ram; /**< Minimum free RAM memory for cache metadata */
 
 	int ext_err_code;
@@ -188,6 +190,8 @@ struct kcas_cache_info {
 			8 * sizeof(uint64_t))];
 
 	struct ocf_cache_info info;
+
+	uint8_t buffering_mode;
 
 	int ext_err_code;
 };
@@ -347,6 +351,10 @@ enum kcas_cache_param_id {
 	cache_param_prefetch_readahead_threshold,
 	cache_param_dirty_limit_policy,
 	cache_param_dirty_limit_max_dirty,
+	cache_param_buffering_session_end_flush,
+	cache_param_buffering_last_close_purge,
+	cache_param_buffering_checkpoint_target,
+	cache_param_buffering_checkpoint_order,
 	cache_param_id_max,
 };
 
@@ -620,7 +628,13 @@ enum kcas_error {
 	/** Dirty data limit exceeds the cache size */
 	KCAS_ERR_DIRTY_LIMIT_EXCEEDS_CACHE_SIZE,
 
-	KCAS_ERR_MAX = KCAS_ERR_DIRTY_LIMIT_EXCEEDS_CACHE_SIZE,
+	/** Operation not supported in buffering mode */
+	KCAS_ERR_BUFFERING_MODE,
+
+	/** Cache is not in buffering mode */
+	KCAS_ERR_NOT_BUFFERING_MODE,
+
+	KCAS_ERR_MAX = KCAS_ERR_NOT_BUFFERING_MODE,
 };
 
 #endif

@@ -308,6 +308,14 @@ struct {
 		"Dirty data limit exceeds the cache size"
 	},
 	{
+		KCAS_ERR_BUFFERING_MODE,
+		"Operation not supported for a cache in buffering mode"
+	},
+	{
+		KCAS_ERR_NOT_BUFFERING_MODE,
+		"Cache is not in buffering mode"
+	},
+	{
 		KCAS_ERR_STANDBY_DETACHED,
 		"Cache device is already in standby detached state."
 	},

@@ -124,8 +124,8 @@ stop_cache_mounted_core_kernel = [
 ]
 
 load_and_force = [
-    r"Use of \'load\' with \'force\', \'cache-id\', \'cache-mode\' or \'cache-line-size\'",
-    r" simultaneously is forbidden.",
+    r"Use of \'load\' with \'force\', \'cache-id\', \'cache-mode\', \'cache-line-size\' or",
+    r" \'buffering-mode\' simultaneously is forbidden.",
 ]
 
 try_add_core_sector_size_mismatch = [
@@ -169,6 +169,12 @@ operation_forbidden_in_standby = [
 ]
 
 set_param_detached_cache = [r"Setting runtime parameter failed!"]
+
+operation_forbidden_in_buffering_mode = [
+    r"Operation not supported for a cache in buffering mode"
+]
+
+cache_not_in_buffering_mode = [r"Cache is not in buffering mode"]
 
 operation_forbidden_detached_cache = [
     r"The operation is not permitted while the cache is detached"
