@@ -270,19 +270,19 @@ static uint64_t _cas_ctx_data_copy(ctx_data_t *dst, ctx_data_t *src,
 			src_data->size, to, from, bytes);
 }
 
-static int _cas_ctx_cleaner_init(ocf_cleaner_t c)
+static int _cas_ctx_timer_init(ocf_timer_t timer)
 {
-	return cas_create_cleaner_thread(c);
+	return cas_create_timer_thread(timer);
 }
 
-static void _cas_ctx_cleaner_kick(ocf_cleaner_t c)
+static void _cas_ctx_timer_set(ocf_timer_t timer, uint32_t ms)
 {
-	return cas_kick_cleaner_thread(c);
+	cas_set_timer(timer, ms);
 }
 
-static void _cas_ctx_cleaner_stop(ocf_cleaner_t c)
+static void _cas_ctx_timer_stop(ocf_timer_t timer)
 {
-	return cas_stop_cleaner_thread(c);
+	cas_stop_timer_thread(timer);
 }
 
 #define CAS_LOG_FORMAT_STRING_MAX_LEN 256
@@ -370,10 +370,10 @@ static const struct ocf_ctx_config ctx_cfg = {
 			.secure_erase = cas_ctx_data_secure_erase,
 		},
 
-		.cleaner = {
-			.init = _cas_ctx_cleaner_init,
-			.kick = _cas_ctx_cleaner_kick,
-			.stop = _cas_ctx_cleaner_stop,
+		.timer = {
+			.init = _cas_ctx_timer_init,
+			.set = _cas_ctx_timer_set,
+			.stop = _cas_ctx_timer_stop,
 		},
 
 		.logger = {
