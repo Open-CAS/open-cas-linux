@@ -345,6 +345,8 @@ enum kcas_cache_param_id {
 	cache_param_promotion_nhit_trigger_threshold,
 	cache_param_prefetch_policy_mask,
 	cache_param_prefetch_readahead_threshold,
+	cache_param_dirty_limit_policy,
+	cache_param_dirty_limit_max_dirty,
 	cache_param_id_max,
 };
 
@@ -615,7 +617,10 @@ enum kcas_error {
 	/** Inactive core has dirty data assigned */
 	KCAS_ERR_INACTIVE_CORE_IS_DIRTY,
 
-	KCAS_ERR_MAX = KCAS_ERR_INACTIVE_CORE_IS_DIRTY,
+	/** Dirty data limit exceeds the cache size */
+	KCAS_ERR_DIRTY_LIMIT_EXCEEDS_CACHE_SIZE,
+
+	KCAS_ERR_MAX = KCAS_ERR_DIRTY_LIMIT_EXCEEDS_CACHE_SIZE,
 };
 
 #endif

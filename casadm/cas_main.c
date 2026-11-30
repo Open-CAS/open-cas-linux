@@ -713,6 +713,12 @@ static char *cleaning_policy_type_values[] = {
 	NULL,
 };
 
+static char *dirty_limit_policy_values[] = {
+	[ocf_dirty_limit_policy_never] = "never",
+	[ocf_dirty_limit_policy_always] = "always",
+	NULL,
+};
+
 static char *promotion_policy_type_values[] = {
 	[ocf_promotion_always] = "always",
 	[ocf_promotion_nhit] = "nhit",
@@ -812,6 +818,15 @@ static struct cas_param cas_cache_params[] = {
 		.name = "Readahead threshold [KiB]",
 		.transform_value = seq_cutoff_threshold_transform,
 	},
+
+	/* Dirty limit */
+	[cache_param_dirty_limit_policy] = {
+		.name = "Dirty limit policy",
+		.value_names = dirty_limit_policy_values,
+	},
+	[cache_param_dirty_limit_max_dirty] = {
+		.name = "Max dirty data [MiB]",
+	},
 	{0},
 };
 
@@ -846,6 +861,13 @@ static struct cas_param cas_cache_params[] = {
 
 #define PREFETCH_POLICY_DESC "Prefetch policy. " \
 	"Comma-separated list of: {readahead|none}"
+
+#define DIRTY_LIMIT_POLICY_DESC "Dirty limit policy. " \
+	"Available policies: {never|always}"
+#define DIRTY_LIMIT_MAX_DIRTY_DESC "Maximum amount of dirty data in cache - " \
+	"writes over it that would make new cache lines dirty are written through, " \
+	"rewrites of dirty data are still written back <0-cache size>[MiB] " \
+	"(default: %d MiB)"
 
 #define PREFETCH_READAHEAD_THRESHOLD_DESC "Readahead threshold - minimum sequential " \
 	"stream bytes before prefetching [KiB]"
@@ -883,6 +905,12 @@ static cli_namespace set_param_namespace = {
 				OCF_PF_READAHEAD_MIN_THRESHOLD / KiB,
 				OCF_PF_READAHEAD_MAX_THRESHOLD / KiB,
 				OCF_PF_READAHEAD_DEFAULT_THRESHOLD / KiB},
+		CACHE_PARAMS_NS_END()
+
+		CACHE_PARAMS_NS_BEGIN("dirty-limit", "Dirty data limit parameters")
+			{'p', "policy", DIRTY_LIMIT_POLICY_DESC, 1, "POLICY", 0},
+			{'m', "max-dirty", DIRTY_LIMIT_MAX_DIRTY_DESC, 1, "MiB",
+				CLI_OPTION_DEFAULT_INT, 0, 0, 0},
 		CACHE_PARAMS_NS_END()
 
 		CACHE_PARAMS_NS_BEGIN("cleaning", "Cleaning policy parameters")
@@ -1165,6 +1193,33 @@ int set_param_prefetch_readahead_handle_option(char *opt, const char **arg)
 	return SUCCESS;
 }
 
+int set_param_dirty_limit_handle_option(char *opt, const char **arg)
+{
+	if (!strcmp(opt, "policy")) {
+		if (!strcmp("never", arg[0])) {
+			SET_CACHE_PARAM(cache_param_dirty_limit_policy,
+					ocf_dirty_limit_policy_never);
+		} else if (!strcmp("always", arg[0])) {
+			SET_CACHE_PARAM(cache_param_dirty_limit_policy,
+					ocf_dirty_limit_policy_always);
+		} else {
+			cas_printf(LOG_ERR, "Error: Invalid policy name.\n");
+			return FAILURE;
+		}
+	} else if (!strcmp(opt, "max-dirty")) {
+		if (validate_str_num(arg[0], "max dirty data", 0,
+				UINT32_MAX) == FAILURE)
+			return FAILURE;
+
+		SET_CACHE_PARAM(cache_param_dirty_limit_max_dirty,
+				strtoul(arg[0], NULL, 10));
+	} else {
+		return FAILURE;
+	}
+
+	return SUCCESS;
+}
+
 int set_param_promotion_handle_option(char *opt, const char **arg)
 {
 	if (!strcmp(opt, "policy")) {
@@ -1224,6 +1279,9 @@ int set_param_namespace_handle_option(char *namespace, char *opt, const char **a
 	} else if (!strcmp(namespace, "prefetch-readahead")) {
 		return cache_param_handle_option_generic(opt, arg,
 				set_param_prefetch_readahead_handle_option);
+	} else if (!strcmp(namespace, "dirty-limit")) {
+		return cache_param_handle_option_generic(opt, arg,
+				set_param_dirty_limit_handle_option);
 	} else if (!strcmp(namespace, "cleaning")) {
 		return cache_param_handle_option_generic(opt, arg,
 				set_param_cleaning_handle_option);
@@ -1287,6 +1345,7 @@ static cli_namespace get_param_namespace = {
 		GET_CORE_PARAMS_NS("seq-cutoff", "Sequential cutoff parameters")
 		GET_CACHE_PARAMS_NS("prefetch", "Prefetch policy parameters")
 		GET_CACHE_PARAMS_NS("prefetch-readahead", "Prefetch readahead parameters")
+		GET_CACHE_PARAMS_NS("dirty-limit", "Dirty data limit parameters")
 		GET_CACHE_PARAMS_NS("cleaning", "Cleaning policy parameters")
 		GET_CACHE_PARAMS_NS("cleaning-alru", "Cleaning policy ALRU parameters")
 		GET_CACHE_PARAMS_NS("cleaning-acp", "Cleaning policy ACP parameters")
@@ -1328,6 +1387,11 @@ int get_param_namespace_handle_option(char *namespace, char *opt, const char **a
 				get_param_handle_option);
 	} else if (!strcmp(namespace, "prefetch-readahead")) {
 		SELECT_CACHE_PARAM(cache_param_prefetch_readahead_threshold);
+		return cache_param_handle_option_generic(opt, arg,
+				get_param_handle_option);
+	} else if (!strcmp(namespace, "dirty-limit")) {
+		SELECT_CACHE_PARAM(cache_param_dirty_limit_policy);
+		SELECT_CACHE_PARAM(cache_param_dirty_limit_max_dirty);
 		return cache_param_handle_option_generic(opt, arg,
 				get_param_handle_option);
 	} else if (!strcmp(namespace, "cleaning")) {
