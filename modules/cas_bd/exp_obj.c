@@ -182,13 +182,29 @@ CAS_BDEV_OPEN(_cas_exp_obj_open, struct gendisk *gd)
 CAS_BDEV_CLOSE(_cas_exp_obj_close, struct gendisk *gd)
 {
 	struct cas_exp_obj *exp_obj = gd->private_data;
+	struct cas_exp_obj_ops *ops;
+	struct module *owner;
 
 	BUG_ON(exp_obj->openers == 0);
 
 	mutex_lock(&exp_obj->openers_lock);
-	exp_obj->openers--;
+	if (exp_obj->openers > 1) {
+		exp_obj->openers--;
+		mutex_unlock(&exp_obj->openers_lock);
+		return;
+	}
+	ops = exp_obj->ops;
+	owner = exp_obj->owner;
+	__module_get(owner);
 	mutex_unlock(&exp_obj->openers_lock);
 
+	if (ops->last_close && ops->last_close(exp_obj))
+		cas_exp_obj_set_error(exp_obj);
+	module_put(owner);
+
+	mutex_lock(&exp_obj->openers_lock);
+	exp_obj->openers--;
+	mutex_unlock(&exp_obj->openers_lock);
 }
 
 static const struct block_device_operations _cas_exp_obj_ops = {
