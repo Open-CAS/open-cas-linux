@@ -75,6 +75,17 @@ static int __init cas_init_module(void)
 		return -EINVAL;
 	}
 
+	/*
+	 * Referencing the symbol makes cas_cache require a cas_bd of the same
+	 * ABI version, at build (modpost) and at load time. The check of the
+	 * value only keeps the reference from being optimized out.
+	 */
+	if (CAS_BD_ABI_SYMBOL != CAS_BD_ABI_VERSION) {
+		printk(KERN_ERR OCF_PREFIX_SHORT
+				"cas_bd ABI version mismatch\n");
+		return -EINVAL;
+	}
+
 	result = cas_initialize_context();
 	if (result) {
 		printk(KERN_ERR OCF_PREFIX_SHORT

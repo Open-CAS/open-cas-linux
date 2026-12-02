@@ -22,6 +22,7 @@
 #include "context.h"
 #include <linux/kallsyms.h>
 #include <linux/idr.h>
+#include "../cas_bd/abi.h"
 #include "../cas_bd/disk.h"
 #include "../cas_bd/exp_obj.h"
 #include "volume/vol_block_dev_bottom.h"
