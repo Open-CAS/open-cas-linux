@@ -125,11 +125,13 @@ set_params_help = [
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"    --session-end-flush \<VALUE\>      Flush the dirty data of a core when its last I/O "
     r"path session ends\. Available values: \{enabled|disabled\} \(default: enabled\)",
-    r"    --last-close-purge \<VALUE\>       Drop the cached data of a core after flushing it "
+    r"    --last-close-purge \<VALUE\>       Purge the cached data of a core after flushing it "
     r"on the last close of its exported object\. Available values: \{enabled|disabled\} "
     r"\(default: enabled\)",
     r"    --checkpoint-target \<NUMBER\>     Share of the duration of a core checkpoint its "
     r"flush is planned to finish at \<1-100\>\[%\] \(default: 90%\)",
+    r"    --checkpoint-order \<VALUE\>       Order of the flush of a core checkpoint in the "
+    r"core address space\. Available values: \{sequential|spread\} \(default: sequential\)",
     r"Options that are valid with --set-param \(-X\) --name \(-n\) cleaning are:",
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-p  --policy \<POLICY\>                Cleaning policy type\. Available policy types: "
