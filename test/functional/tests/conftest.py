@@ -194,10 +194,16 @@ def base_prepare(item):
 
         raids = Raid.discover()
         if len(TestRun.disks):
-            test_run_disk_ids = {dev.device_id for dev in TestRun.disks.values()}
+            test_run_disk_ids = set()
+            for disk in TestRun.disks.values():
+                test_run_disk_ids.update(
+                    TestRun.executor.run_expect_success(
+                        f"lsblk -nro NAME /dev/{disk.device_id}"
+                    ).stdout.split()
+                )
             for raid in raids:
-                # stop only those RAIDs, which are comprised of test disks
-                if filter(lambda dev: dev.device_id in test_run_disk_ids, raid.array_devices):
+                # stop only those RAIDs, which are comprised of test disks or their partitions
+                if any(dev.get_device_id() in test_run_disk_ids for dev in raid.array_devices):
                     raid.remove_partitions()
                     raid.unmount()
                     raid.stop()
