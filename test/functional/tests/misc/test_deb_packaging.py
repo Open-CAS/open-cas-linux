@@ -280,7 +280,7 @@ def check_nothing_left_behind(purged: bool):
 
     leftover_paths = TestRun.executor.run(
         f"ls -d /usr/src/{dkms_module}-* /var/lib/dkms/{dkms_module} "
-        f"/usr/lib/opencas /var/lib/opencas 2>/dev/null"
+        f"/usr/lib/opencas /var/lib/opencas /usr/include/opencas 2>/dev/null"
     ).stdout.strip()
     if leftover_paths:
         TestRun.fail(f"Paths left behind:\n{leftover_paths}")
@@ -430,7 +430,8 @@ def test_deb_packaging_build():
 
     with TestRun.step("Check the tools package contents"):
         tools_files = package_files(tools)
-        for expected in ["/usr/sbin/casadm", "/usr/sbin/casctl", "/etc/opencas/opencas.conf"]:
+        for expected in ["/usr/sbin/casadm", "/usr/sbin/casctl", "/etc/opencas/opencas.conf",
+                         "/usr/include/opencas/cas_io.h"]:
             if expected not in tools_files:
                 TestRun.fail(f"Tools package does not contain {expected}")
         if any(re.search(r"\.ko(\.\w+)?$", f) for f in tools_files):

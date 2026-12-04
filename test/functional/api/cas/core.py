@@ -38,7 +38,7 @@ class Core(Device):
         status: CoreStatus = CoreStatus.active
     ):
         self.core_device_path = core_device_path
-        if status == CoreStatus.active:
+        if status in (CoreStatus.active, CoreStatus.flush_error):
             self.core_device = Device(core_device_path)
         else:
             self.core_device = None

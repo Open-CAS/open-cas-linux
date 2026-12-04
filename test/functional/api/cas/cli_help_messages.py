@@ -50,6 +50,7 @@ start_cache_help = [
     r"without this parameter Write-Through will be set by default",
     r"-x  --cache-line-size \<NUMBER\>       Set cache line size in kibibytes: "
     r"\{4,8,16,32,64\}\[KiB\] \(default: 4\)",
+    r"    --buffering-mode                 Start cache in buffering mode with checkpoints enabled",
 ]
 
 attach_cache_help = [
@@ -86,6 +87,7 @@ set_params_help = [
     r"prefetch - Prefetch policy parameters",
     r"prefetch-readahead - Prefetch readahead parameters",
     r"dirty-limit - Dirty data limit parameters",
+    r"buffering - Buffering mode parameters",
     r"cleaning - Cleaning policy parameters",
     r"promotion - Promotion policy parameters",
     r"promotion-nhit - Promotion policy NHIT parameters",
@@ -119,6 +121,17 @@ set_params_help = [
     r"-m  --max-dirty \<MiB\>                Maximum amount of dirty data in cache - "
     r"writes over it that would make new cache lines dirty are written through, rewrites of "
     r"dirty data are still written back \<0-cache size\>\[MiB\] \(default: 0 MiB\)",
+    r"Options that are valid with --set-param \(-X\) --name \(-n\) buffering are:",
+    r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
+    r"    --session-end-flush \<VALUE\>      Flush the dirty data of a core when its last I/O "
+    r"path session ends\. Available values: \{enabled|disabled\} \(default: enabled\)",
+    r"    --last-close-purge \<VALUE\>       Purge the cached data of a core after flushing it "
+    r"on the last close of its exported object\. Available values: \{enabled|disabled\} "
+    r"\(default: enabled\)",
+    r"    --checkpoint-target \<NUMBER\>     Share of the duration of a core checkpoint its "
+    r"flush is planned to finish at \<1-100\>\[%\] \(default: 90%\)",
+    r"    --checkpoint-order \<VALUE\>       Order of the flush of a core checkpoint in the "
+    r"core address space\. Available values: \{sequential|spread\} \(default: sequential\)",
     r"Options that are valid with --set-param \(-X\) --name \(-n\) cleaning are:",
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-p  --policy \<POLICY\>                Cleaning policy type\. Available policy types: "
@@ -166,6 +179,7 @@ get_params_help = [
     r"prefetch - Prefetch policy parameters",
     r"prefetch-readahead - Prefetch readahead parameters",
     r"dirty-limit - Dirty data limit parameters",
+    r"buffering - Buffering mode parameters",
     r"cleaning - Cleaning policy parameters",
     r"cleaning-alru - Cleaning policy ALRU parameters",
     r"cleaning-acp - Cleaning policy ACP parameters",
@@ -188,6 +202,9 @@ get_params_help = [
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-o  --output-format \<FORMAT\>         Output format: \{table|csv\}",
     r"Options that are valid with --get-param \(-G\) --name \(-n\) dirty-limit are:",
+    r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
+    r"-o  --output-format \<FORMAT\>         Output format: \{table|csv\}",
+    r"Options that are valid with --get-param \(-G\) --name \(-n\) buffering are:",
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-o  --output-format \<FORMAT\>         Output format: \{table|csv\}",
     r"Options that are valid with --get-param \(-G\) --name \(-n\) cleaning are:",

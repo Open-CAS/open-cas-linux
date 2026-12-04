@@ -13,6 +13,7 @@ class CoreStatus(Enum):
     inactive = "inactive"
     detached = "detached"
     flushing = "flushing"
+    flush_error = "flush error"
 
     def __str__(self):
         return self.value

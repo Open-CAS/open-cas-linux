@@ -63,7 +63,8 @@ def get_cores(cache_id: int) -> list:
     return [
         Core(core["device_path"], core["cache_id"], core["status"])
         for core in cores_dict
-        if core["status"] == CoreStatus.active and core["cache_id"] == cache_id
+        if core["status"] in (CoreStatus.active, CoreStatus.flush_error)
+        and core["cache_id"] == cache_id
     ]
 
 
@@ -187,6 +188,26 @@ def get_flush_parameters_alru(cache_id: int):
         if "trigger inertia" in line:
             flush_parameters.dirty_ratio_inertia = Size(int(line.split(",")[1]), Unit.MebiByte)
     return flush_parameters
+
+
+def get_buffering_parameters(cache_id: int):
+    casadm_output = casadm.get_param_buffering(
+        cache_id, casadm.OutputFormat.csv
+    ).stdout.splitlines()
+    session_end_flush = None
+    last_close_purge = None
+    checkpoint_target = None
+    checkpoint_order = None
+    for line in casadm_output:
+        if line.startswith("Session end flush"):
+            session_end_flush = line.split(",")[1] == "enabled"
+        if line.startswith("Last close purge"):
+            last_close_purge = line.split(",")[1] == "enabled"
+        if line.startswith("Checkpoint target"):
+            checkpoint_target = int(line.split(",")[1])
+        if line.startswith("Checkpoint order"):
+            checkpoint_order = line.split(",")[1]
+    return session_end_flush, last_close_purge, checkpoint_target, checkpoint_order
 
 
 def get_flush_parameters_acp(cache_id: int):
