@@ -434,6 +434,14 @@ static struct name_to_val_mapping prefetch_policy_names[] = {
 	{ NULL }
 };
 
+const char *prefetch_policy_to_name(int pf_id)
+{
+	if (pf_id < 0 || pf_id >= ocf_pf_num)
+		return "unknown";
+
+	return prefetch_policy_names[pf_id].short_name;
+}
+
 const char *prefetch_mask_to_name(uint8_t mask)
 {
 	static char buf[128];

@@ -252,6 +252,9 @@ static void print_ioclass_usage_stats(struct ocf_stats_usage *stats, FILE* outfi
 static void print_req_stats(const struct ocf_stats_requests *stats,
 		FILE *outfile)
 {
+	char pf_title[32];
+	int pf_id;
+
 	print_table_header(outfile, 4, "Request statistics", "Count",
 			   "%", "[Units]");
 
@@ -297,11 +300,19 @@ static void print_req_stats(const struct ocf_stats_requests *stats,
 				     UNIT_REQUESTS, stats->serviced.fraction, "%lu",
 					 stats->serviced.value);
 
-	print_val_perc_table_section(outfile, "Prefetch: readahead",
-				     UNIT_REQUESTS,
-				     stats->prefetch[ocf_pf_readahead].fraction,
-				     "%lu",
-				     stats->prefetch[ocf_pf_readahead].value);
+	for (pf_id = 0; pf_id < ocf_pf_num; pf_id++) {
+		snprintf(pf_title, sizeof(pf_title), "Prefetch: %s",
+				prefetch_policy_to_name(pf_id));
+		if (pf_id == 0)
+			print_val_perc_table_section(outfile, pf_title,
+					UNIT_REQUESTS, stats->prefetch[pf_id].fraction,
+					"%lu", stats->prefetch[pf_id].value);
+		else
+			print_val_perc_table_row(outfile, pf_title,
+					UNIT_REQUESTS, stats->prefetch[pf_id].fraction,
+					"%lu", stats->prefetch[pf_id].value);
+	}
+
 	print_val_perc_table_row(outfile, "Cleaner",
 				     UNIT_REQUESTS, stats->cleaner.fraction, "%lu",
 					 stats->cleaner.value);
@@ -393,59 +404,61 @@ static void print_blk_stats(const struct ocf_stats_blocks *stats,
 					 stats->volume_total.value);
 }
 
+static void print_prefetch_policy_stats(const char *policy_name,
+		const struct ocf_stats_prefetch_policy *stats, FILE *outfile)
+{
+	char title[64];
+
+#define PF_STAT_ROW(group_start, desc, field)					\
+	do {									\
+		snprintf(title, sizeof(title), "%s: %s", policy_name, desc);	\
+		if (group_start)						\
+			print_val_perc_table_section(outfile, title,		\
+					UNIT_BLOCKS, (field).fraction,		\
+					"%lu", (field).value);			\
+		else								\
+			print_val_perc_table_row(outfile, title,		\
+					UNIT_BLOCKS, (field).fraction,		\
+					"%lu", (field).value);			\
+	} while (0)
+
+	PF_STAT_ROW(true, "reads from core", stats->core_rd);
+	PF_STAT_ROW(false, "writes to cache", stats->cache_wr);
+
+	PF_STAT_ROW(true, "claimed by cache read (used)",
+			stats->claimed[ocf_pf_claim_cache_read]);
+	PF_STAT_ROW(false, "claimed by pass-through",
+			stats->claimed[ocf_pf_claim_pass_through]);
+	PF_STAT_ROW(false, "claimed by partial miss",
+			stats->claimed[ocf_pf_claim_partial_miss]);
+	PF_STAT_ROW(false, "claimed by write",
+			stats->claimed[ocf_pf_claim_write]);
+	PF_STAT_ROW(false, "claimed before data landed",
+			stats->claimed[ocf_pf_claim_unfilled]);
+	PF_STAT_ROW(false, "evicted unclaimed", stats->evicted);
+	PF_STAT_ROW(false, "outstanding", stats->outstanding);
+	PF_STAT_ROW(false, "demand blocks displaced", stats->displaced);
+
+	PF_STAT_ROW(true, "used coverage", stats->used_coverage);
+	PF_STAT_ROW(false, "predicted coverage", stats->predicted_coverage);
+	PF_STAT_ROW(false, "read amplification", stats->amplification);
+
+#undef PF_STAT_ROW
+}
+
 static void print_prefetch_stats(const struct ocf_stats_prefetch *stats,
 		FILE *outfile)
 {
+	int pf_id;
+
 	print_table_header(outfile, 4, "Prefetch statistics", "Count", "%", "[Units]");
 
-	print_val_perc_table_section(outfile, "Reads from core: readahead",
-			UNIT_BLOCKS,
-			stats->core_rd[ocf_pf_readahead].fraction, "%lu",
-			stats->core_rd[ocf_pf_readahead].value);
-	print_val_perc_table_row(outfile, "Writes to cache: readahead",
-			UNIT_BLOCKS,
-			stats->cache_wr[ocf_pf_readahead].fraction, "%lu",
-			stats->cache_wr[ocf_pf_readahead].value);
+	for (pf_id = 0; pf_id < ocf_pf_num; pf_id++) {
+		print_prefetch_policy_stats(prefetch_policy_to_name(pf_id),
+				&stats->policy[pf_id], outfile);
+	}
 
-	print_val_perc_table_section(outfile, "Claimed by cache read (used)",
-			UNIT_BLOCKS,
-			stats->claimed[ocf_pf_claim_cache_read].fraction, "%lu",
-			stats->claimed[ocf_pf_claim_cache_read].value);
-	print_val_perc_table_row(outfile, "Claimed by pass-through",
-			UNIT_BLOCKS,
-			stats->claimed[ocf_pf_claim_pass_through].fraction, "%lu",
-			stats->claimed[ocf_pf_claim_pass_through].value);
-	print_val_perc_table_row(outfile, "Claimed by partial miss",
-			UNIT_BLOCKS,
-			stats->claimed[ocf_pf_claim_partial_miss].fraction, "%lu",
-			stats->claimed[ocf_pf_claim_partial_miss].value);
-	print_val_perc_table_row(outfile, "Claimed by write",
-			UNIT_BLOCKS,
-			stats->claimed[ocf_pf_claim_write].fraction, "%lu",
-			stats->claimed[ocf_pf_claim_write].value);
-	print_val_perc_table_row(outfile, "Claimed before data landed",
-			UNIT_BLOCKS,
-			stats->claimed[ocf_pf_claim_unfilled].fraction, "%lu",
-			stats->claimed[ocf_pf_claim_unfilled].value);
-	print_val_perc_table_row(outfile, "Evicted unclaimed",
-			UNIT_BLOCKS, stats->evicted.fraction, "%lu",
-			stats->evicted.value);
-	print_val_perc_table_row(outfile, "Outstanding",
-			UNIT_BLOCKS, stats->outstanding.fraction, "%lu",
-			stats->outstanding.value);
-	print_val_perc_table_row(outfile, "Demand blocks displaced",
-			UNIT_BLOCKS, stats->displaced.fraction, "%lu",
-			stats->displaced.value);
-
-	print_val_perc_table_section(outfile, "Used coverage",
-			UNIT_BLOCKS, stats->used_coverage.fraction, "%lu",
-			stats->used_coverage.value);
-	print_val_perc_table_row(outfile, "Predicted coverage",
-			UNIT_BLOCKS, stats->predicted_coverage.fraction, "%lu",
-			stats->predicted_coverage.value);
-	print_val_perc_table_row(outfile, "Read amplification",
-			UNIT_BLOCKS, stats->amplification.fraction, "%lu",
-			stats->amplification.value);
+	print_prefetch_policy_stats("total", &stats->total, outfile);
 }
 
 static void print_err_stats(const struct ocf_stats_errors *stats,

@@ -119,6 +119,7 @@ enum output_format_t {
 
 const char *cleaning_policy_to_name(uint8_t policy);
 const char *promotion_policy_to_name(uint8_t policy);
+const char *prefetch_policy_to_name(int pf_id);
 const char *prefetch_mask_to_name(uint8_t mask);
 const char *cache_mode_to_name(uint8_t cache_mode);
 const char *get_cache_state_name(int cache_state, bool detached);
