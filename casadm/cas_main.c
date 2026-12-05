@@ -674,7 +674,7 @@ static int cache_param_handle_option_generic(char *opt, const char **arg, int (*
  *                           PARAMS DEFINITIONS                              *
  *****************************************************************************/
 
-uint32_t seq_cutoff_threshold_transform(uint32_t value)
+uint32_t val_to_kib_transform(uint32_t value)
 {
 	return value / KiB;
 }
@@ -690,7 +690,7 @@ static struct cas_param cas_core_params[] = {
 	/* Sequential cutoff params */
 	[core_param_seq_cutoff_threshold] = {
 		.name = "Sequential cutoff threshold [KiB]" ,
-		.transform_value = seq_cutoff_threshold_transform,
+		.transform_value = val_to_kib_transform,
 	},
 	[core_param_seq_cutoff_policy] = {
 		.name = "Sequential cutoff policy",
@@ -701,7 +701,7 @@ static struct cas_param cas_core_params[] = {
 	},
 	[core_param_seq_detect_promotion_threshold] = {
 		.name = "Sequence detector promotion threshold [KiB]",
-		.transform_value = seq_cutoff_threshold_transform,
+		.transform_value = val_to_kib_transform,
 	},
 	{0},
 };
@@ -725,31 +725,9 @@ static char *promotion_policy_type_values[] = {
 	NULL,
 };
 
-static char *prefetch_policy_names[] = {
-	[ocf_pf_readahead] = "readahead",
-	NULL,
-};
-
 static const char *prefetch_mask_format(uint32_t mask)
 {
-	static char buf[128];
-	int pos = 0;
-	int i;
-
-	if (mask == 0)
-		return "none";
-
-	for (i = 0; prefetch_policy_names[i]; i++) {
-		if (mask & (1 << i)) {
-			if (pos > 0)
-				buf[pos++] = ',';
-			pos += snprintf(buf + pos, sizeof(buf) - pos, "%s",
-					prefetch_policy_names[i]);
-		}
-	}
-
-	buf[pos] = '\0';
-	return buf;
+	return prefetch_mask_to_name((uint8_t)mask);
 }
 
 uint32_t dirty_ratio_inertia_transform(uint32_t value)
@@ -816,7 +794,7 @@ static struct cas_param cas_cache_params[] = {
 	/* Prefetch readahead params */
 	[cache_param_prefetch_readahead_threshold] = {
 		.name = "Readahead threshold [KiB]",
-		.transform_value = seq_cutoff_threshold_transform,
+		.transform_value = val_to_kib_transform,
 	},
 
 	/* Dirty limit */
@@ -1152,8 +1130,8 @@ int set_param_prefetch_handle_option(char *opt, const char **arg)
 		while (token) {
 			int i, found = 0;
 
-			for (i = 0; prefetch_policy_names[i]; i++) {
-				if (!strcmp(token, prefetch_policy_names[i])) {
+			for (i = 0; i < ocf_pf_num; i++) {
+				if (!strcmp(token, prefetch_policy_to_name(i))) {
 					mask |= (1 << i);
 					found = 1;
 					break;
