@@ -169,6 +169,8 @@ struct kcas_get_stats {
 
 	struct ocf_stats_blocks blocks;
 
+	struct ocf_stats_prefetch prefetch;
+
 	struct ocf_stats_errors errors;
 
 	int ext_err_code;

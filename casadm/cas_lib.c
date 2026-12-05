@@ -286,6 +286,7 @@ static struct name_to_val_mapping stats_filters_names[] = {
 	{ .short_name = "usage", .value = STATS_FILTER_USAGE },
 	{ .short_name = "req", .value = STATS_FILTER_REQ },
 	{ .short_name = "blk", .value = STATS_FILTER_BLK },
+	{ .short_name = "pf", .value = STATS_FILTER_PREFETCH },
 	{ .short_name = "err", .value = STATS_FILTER_ERR },
 	{ .short_name = "all", .value = STATS_FILTER_ALL },
 	{ NULL }

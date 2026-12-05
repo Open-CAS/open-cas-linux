@@ -326,13 +326,11 @@ static void parse_stats(struct nlattr *nest, struct cas_nl_stats *s)
 		case CAS_NL_STATS_A_BLOCKS_PT_TOTAL:
 			s->blocks_pt_total = nla_get_u64(nla);
 			break;
-		case CAS_NL_STATS_A_BLOCKS_PREFETCH_CORE_RD_READAHEAD:
-			s->blocks_prefetch_core_rd_readahead =
-					nla_get_u64(nla);
+		case CAS_NL_STATS_A_PREFETCH_CORE_RD_READAHEAD:
+			s->prefetch_core_rd_readahead = nla_get_u64(nla);
 			break;
-		case CAS_NL_STATS_A_BLOCKS_PREFETCH_CACHE_WR_READAHEAD:
-			s->blocks_prefetch_cache_wr_readahead =
-					nla_get_u64(nla);
+		case CAS_NL_STATS_A_PREFETCH_CACHE_WR_READAHEAD:
+			s->prefetch_cache_wr_readahead = nla_get_u64(nla);
 			break;
 		case CAS_NL_STATS_A_BLOCKS_CLEANER_CACHE_RD:
 			s->blocks_cleaner_cache_rd = nla_get_u64(nla);

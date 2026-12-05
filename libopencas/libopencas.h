@@ -56,10 +56,12 @@ struct cas_nl_stats {
 	uint64_t blocks_pt_rd;
 	uint64_t blocks_pt_wr;
 	uint64_t blocks_pt_total;
-	uint64_t blocks_prefetch_core_rd_readahead;
-	uint64_t blocks_prefetch_cache_wr_readahead;
 	uint64_t blocks_cleaner_cache_rd;
 	uint64_t blocks_cleaner_core_wr;
+
+	/* Prefetch (4 KiB units) */
+	uint64_t prefetch_core_rd_readahead;
+	uint64_t prefetch_cache_wr_readahead;
 
 	/* Errors */
 	uint64_t errors_core_rd;

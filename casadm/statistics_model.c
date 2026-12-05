@@ -339,6 +339,16 @@ static void print_blk_stats(const struct ocf_stats_blocks *stats,
 				     UNIT_BLOCKS, stats->core_volume_wr.fraction, "%lu",
 					 stats->core_volume_wr.value);
 
+	get_stat_name(stat_name, max_stat_len, "Prefetch reads from core", postfix);
+	print_val_perc_table_row(outfile, stat_name,
+				     UNIT_BLOCKS, stats->prefetch_core_rd.fraction, "%lu",
+					 stats->prefetch_core_rd.value);
+
+	get_stat_name(stat_name, max_stat_len, "Cleaner writes to core", postfix);
+	print_val_perc_table_row(outfile, stat_name,
+				     UNIT_BLOCKS, stats->cleaner_core_wr.fraction, "%lu",
+					 stats->cleaner_core_wr.value);
+
 	get_stat_name(stat_name, max_stat_len, "Total to/from core", postfix);
 	print_val_perc_table_row(outfile, stat_name,
 				     UNIT_BLOCKS, stats->core_volume_total.fraction, "%lu",
@@ -351,6 +361,14 @@ static void print_blk_stats(const struct ocf_stats_blocks *stats,
 	print_val_perc_table_row(outfile, "Writes to cache",
 				     UNIT_BLOCKS, stats->cache_volume_wr.fraction, "%lu",
 					 stats->cache_volume_wr.value);
+
+	print_val_perc_table_row(outfile, "Prefetch writes to cache",
+				     UNIT_BLOCKS, stats->prefetch_cache_wr.fraction, "%lu",
+					 stats->prefetch_cache_wr.value);
+
+	print_val_perc_table_row(outfile, "Cleaner reads from cache",
+				     UNIT_BLOCKS, stats->cleaner_cache_rd.fraction, "%lu",
+					 stats->cleaner_cache_rd.value);
 
 	print_val_perc_table_row(outfile, "Total to/from cache",
 				     UNIT_BLOCKS, stats->cache_volume_total.fraction, "%lu",
@@ -373,24 +391,21 @@ static void print_blk_stats(const struct ocf_stats_blocks *stats,
 	print_val_perc_table_row(outfile, stat_name,
 				     UNIT_BLOCKS, stats->volume_total.fraction, "%lu",
 					 stats->volume_total.value);
+}
 
-	print_val_perc_table_section(outfile, "Prefetch core reads: readahead",
-				     UNIT_BLOCKS,
-				     stats->prefetch_core_rd[ocf_pf_readahead].fraction,
-				     "%lu",
-				     stats->prefetch_core_rd[ocf_pf_readahead].value);
+static void print_prefetch_stats(const struct ocf_stats_prefetch *stats,
+		FILE *outfile)
+{
+	print_table_header(outfile, 4, "Prefetch statistics", "Count", "%", "[Units]");
 
-	print_val_perc_table_row(outfile, "Prefetch cache writes: readahead",
-				     UNIT_BLOCKS,
-				     stats->prefetch_cache_wr[ocf_pf_readahead].fraction,
-				     "%lu",
-				     stats->prefetch_cache_wr[ocf_pf_readahead].value);
-	print_val_perc_table_row(outfile, "Cleaner cache reads",
-				     UNIT_BLOCKS, stats->cleaner_cache_rd.fraction, "%lu",
-					 stats->cleaner_cache_rd.value);
-	print_val_perc_table_row(outfile, "Cleaner core writes",
-				     UNIT_BLOCKS, stats->cleaner_core_wr.fraction, "%lu",
-					 stats->cleaner_core_wr.value);
+	print_val_perc_table_section(outfile, "Reads from core: readahead",
+			UNIT_BLOCKS,
+			stats->core_rd[ocf_pf_readahead].fraction, "%lu",
+			stats->core_rd[ocf_pf_readahead].value);
+	print_val_perc_table_row(outfile, "Writes to cache: readahead",
+			UNIT_BLOCKS,
+			stats->cache_wr[ocf_pf_readahead].fraction, "%lu",
+			stats->cache_wr[ocf_pf_readahead].value);
 }
 
 static void print_err_stats(const struct ocf_stats_errors *stats,
@@ -441,6 +456,9 @@ void cache_stats_core_counters(const struct kcas_core_info *info,
 
 	if (stats_filters & STATS_FILTER_BLK)
 		print_blk_stats(&stats->blocks, false, outfile);
+
+	if (stats_filters & STATS_FILTER_PREFETCH)
+		print_prefetch_stats(&stats->prefetch, outfile);
 
 	if (stats_filters & STATS_FILTER_ERR)
 		print_err_stats(&stats->errors, outfile);
@@ -496,6 +514,9 @@ void print_stats_ioclass(struct kcas_io_class *io_class,
 
 	if (stats_filters & STATS_FILTER_BLK)
 		print_blk_stats(&stats->blocks, cache_stats, outfile);
+
+	if (stats_filters & STATS_FILTER_PREFETCH)
+		print_prefetch_stats(&stats->prefetch, outfile);
 }
 
 /**
@@ -661,6 +682,10 @@ void cache_stats_counters(struct kcas_get_stats *cache_stats, FILE *outfile,
 	/* Totals for blocks stats. */
 	if (stats_filters & STATS_FILTER_BLK)
 		print_blk_stats(&cache_stats->blocks, true, outfile);
+
+	/* Totals for prefetch stats. */
+	if (stats_filters & STATS_FILTER_PREFETCH)
+		print_prefetch_stats(&cache_stats->prefetch, outfile);
 
 	/* Totals for error stats. */
 	if (stats_filters & STATS_FILTER_ERR)
