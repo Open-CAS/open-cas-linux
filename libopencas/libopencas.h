@@ -62,6 +62,17 @@ struct cas_nl_stats {
 	/* Prefetch (4 KiB units) */
 	uint64_t prefetch_core_rd_readahead;
 	uint64_t prefetch_cache_wr_readahead;
+	uint64_t prefetch_claimed_cache_rd;
+	uint64_t prefetch_claimed_pt;
+	uint64_t prefetch_claimed_partial;
+	uint64_t prefetch_claimed_wr;
+	uint64_t prefetch_claimed_unfilled;
+	uint64_t prefetch_evicted;
+	uint64_t prefetch_outstanding;
+	uint64_t prefetch_displaced;
+	uint64_t prefetch_used_coverage;
+	uint64_t prefetch_predicted_coverage;
+	uint64_t prefetch_amplification;
 
 	/* Errors */
 	uint64_t errors_core_rd;

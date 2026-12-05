@@ -332,6 +332,39 @@ static void parse_stats(struct nlattr *nest, struct cas_nl_stats *s)
 		case CAS_NL_STATS_A_PREFETCH_CACHE_WR_READAHEAD:
 			s->prefetch_cache_wr_readahead = nla_get_u64(nla);
 			break;
+		case CAS_NL_STATS_A_PREFETCH_CLAIMED_CACHE_RD:
+			s->prefetch_claimed_cache_rd = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_CLAIMED_PT:
+			s->prefetch_claimed_pt = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_CLAIMED_PARTIAL:
+			s->prefetch_claimed_partial = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_CLAIMED_WR:
+			s->prefetch_claimed_wr = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_CLAIMED_UNFILLED:
+			s->prefetch_claimed_unfilled = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_EVICTED:
+			s->prefetch_evicted = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_OUTSTANDING:
+			s->prefetch_outstanding = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_DISPLACED:
+			s->prefetch_displaced = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_USED_COVERAGE:
+			s->prefetch_used_coverage = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_PREDICTED_COVERAGE:
+			s->prefetch_predicted_coverage = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_AMPLIFICATION:
+			s->prefetch_amplification = nla_get_u64(nla);
+			break;
 		case CAS_NL_STATS_A_BLOCKS_CLEANER_CACHE_RD:
 			s->blocks_cleaner_cache_rd = nla_get_u64(nla);
 			break;

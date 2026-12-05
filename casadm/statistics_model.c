@@ -406,6 +406,46 @@ static void print_prefetch_stats(const struct ocf_stats_prefetch *stats,
 			UNIT_BLOCKS,
 			stats->cache_wr[ocf_pf_readahead].fraction, "%lu",
 			stats->cache_wr[ocf_pf_readahead].value);
+
+	print_val_perc_table_section(outfile, "Claimed by cache read (used)",
+			UNIT_BLOCKS,
+			stats->claimed[ocf_pf_claim_cache_read].fraction, "%lu",
+			stats->claimed[ocf_pf_claim_cache_read].value);
+	print_val_perc_table_row(outfile, "Claimed by pass-through",
+			UNIT_BLOCKS,
+			stats->claimed[ocf_pf_claim_pass_through].fraction, "%lu",
+			stats->claimed[ocf_pf_claim_pass_through].value);
+	print_val_perc_table_row(outfile, "Claimed by partial miss",
+			UNIT_BLOCKS,
+			stats->claimed[ocf_pf_claim_partial_miss].fraction, "%lu",
+			stats->claimed[ocf_pf_claim_partial_miss].value);
+	print_val_perc_table_row(outfile, "Claimed by write",
+			UNIT_BLOCKS,
+			stats->claimed[ocf_pf_claim_write].fraction, "%lu",
+			stats->claimed[ocf_pf_claim_write].value);
+	print_val_perc_table_row(outfile, "Claimed before data landed",
+			UNIT_BLOCKS,
+			stats->claimed[ocf_pf_claim_unfilled].fraction, "%lu",
+			stats->claimed[ocf_pf_claim_unfilled].value);
+	print_val_perc_table_row(outfile, "Evicted unclaimed",
+			UNIT_BLOCKS, stats->evicted.fraction, "%lu",
+			stats->evicted.value);
+	print_val_perc_table_row(outfile, "Outstanding",
+			UNIT_BLOCKS, stats->outstanding.fraction, "%lu",
+			stats->outstanding.value);
+	print_val_perc_table_row(outfile, "Demand blocks displaced",
+			UNIT_BLOCKS, stats->displaced.fraction, "%lu",
+			stats->displaced.value);
+
+	print_val_perc_table_section(outfile, "Used coverage",
+			UNIT_BLOCKS, stats->used_coverage.fraction, "%lu",
+			stats->used_coverage.value);
+	print_val_perc_table_row(outfile, "Predicted coverage",
+			UNIT_BLOCKS, stats->predicted_coverage.fraction, "%lu",
+			stats->predicted_coverage.value);
+	print_val_perc_table_row(outfile, "Read amplification",
+			UNIT_BLOCKS, stats->amplification.fraction, "%lu",
+			stats->amplification.value);
 }
 
 static void print_err_stats(const struct ocf_stats_errors *stats,
