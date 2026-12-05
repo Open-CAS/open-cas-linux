@@ -983,7 +983,17 @@ static struct cas_cls_rule *_cas_cls_rule_create(struct cas_classifier *cls,
 			return ERR_PTR(-EINVAL);
 		}
 		return NULL;
+	}
 
+	if (part_id == OCF_IO_CLASS_PREFETCH_REGION) {
+		if (strcmp(rule, OCF_IO_CLASS_PREFETCH_REGION_NAME) != 0) {
+			CAS_CLS_MSG(KERN_ERR,
+				"IO class %u:'%s', expected %u:'%s'\n",
+				part_id, rule, OCF_IO_CLASS_PREFETCH_REGION,
+				OCF_IO_CLASS_PREFETCH_REGION_NAME);
+			return ERR_PTR(-EINVAL);
+		}
+		return NULL;
 	}
 
 	r = kmalloc(sizeof(*r), GFP_KERNEL);

@@ -381,6 +381,9 @@ static int cas_nl_put_stats(struct sk_buff *skb, int attr_id,
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_REQ_PREFETCH_READAHEAD,
 			req->prefetch[ocf_pf_readahead].value,
 			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_REQ_PREFETCH_REGION,
+			req->prefetch[ocf_pf_region].value,
+			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_REQ_CLEANER,
 			req->cleaner.value, CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_REQ_TOTAL,
@@ -424,38 +427,50 @@ static int cas_nl_put_stats(struct sk_buff *skb, int attr_id,
 
 	/* Prefetch */
 	if (nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CORE_RD_READAHEAD,
-			prefetch->core_rd[ocf_pf_readahead].value,
+			prefetch->policy[ocf_pf_readahead].core_rd.value,
 			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CACHE_WR_READAHEAD,
-			prefetch->cache_wr[ocf_pf_readahead].value,
+			prefetch->policy[ocf_pf_readahead].cache_wr.value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CORE_RD_REGION,
+			prefetch->policy[ocf_pf_region].core_rd.value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CACHE_WR_REGION,
+			prefetch->policy[ocf_pf_region].cache_wr.value,
 			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CLAIMED_CACHE_RD,
-			prefetch->claimed[ocf_pf_claim_cache_read].value,
+			prefetch->total.claimed[ocf_pf_claim_cache_read].value,
 			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CLAIMED_PT,
-			prefetch->claimed[ocf_pf_claim_pass_through].value,
+			prefetch->total.claimed[ocf_pf_claim_pass_through].value,
 			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CLAIMED_PARTIAL,
-			prefetch->claimed[ocf_pf_claim_partial_miss].value,
+			prefetch->total.claimed[ocf_pf_claim_partial_miss].value,
 			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CLAIMED_WR,
-			prefetch->claimed[ocf_pf_claim_write].value,
+			prefetch->total.claimed[ocf_pf_claim_write].value,
 			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CLAIMED_UNFILLED,
-			prefetch->claimed[ocf_pf_claim_unfilled].value,
+			prefetch->total.claimed[ocf_pf_claim_unfilled].value,
 			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_EVICTED,
-			prefetch->evicted.value, CAS_NL_STATS_A_UNSPEC) ||
+			prefetch->total.evicted.value,
+			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_OUTSTANDING,
-			prefetch->outstanding.value, CAS_NL_STATS_A_UNSPEC) ||
+			prefetch->total.outstanding.value,
+			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_DISPLACED,
-			prefetch->displaced.value, CAS_NL_STATS_A_UNSPEC) ||
+			prefetch->total.displaced.value,
+			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_USED_COVERAGE,
-			prefetch->used_coverage.fraction, CAS_NL_STATS_A_UNSPEC) ||
+			prefetch->total.used_coverage.fraction,
+			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_PREDICTED_COVERAGE,
-			prefetch->predicted_coverage.fraction, CAS_NL_STATS_A_UNSPEC) ||
+			prefetch->total.predicted_coverage.fraction,
+			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_AMPLIFICATION,
-			prefetch->amplification.fraction, CAS_NL_STATS_A_UNSPEC))
+			prefetch->total.amplification.fraction,
+			CAS_NL_STATS_A_UNSPEC))
 		goto nla_failure;
 
 	/* Errors (optional - NULL for IO class stats) */

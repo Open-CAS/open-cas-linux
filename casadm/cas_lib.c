@@ -283,6 +283,7 @@ static struct name_to_val_mapping seq_cutoff_policy_names[] = {
 
 static struct name_to_val_mapping prefetch_policy_names[] = {
 	{ .short_name = "readahead", .value = ocf_pf_readahead },
+	{ .short_name = "region", .value = ocf_pf_region },
 	{ NULL }
 };
 
@@ -2564,6 +2565,20 @@ static inline int partition_get_line(CSVFILE *csv,
 		cas_printf(LOG_ERR, "The name '%s' is reserved for IO class %d\n",
 				OCF_IO_CLASS_PREFETCH_READAHEAD_NAME,
 				OCF_IO_CLASS_PREFETCH_READAHEAD);
+		return FAILURE;
+	}
+	if (part_id == OCF_IO_CLASS_PREFETCH_REGION &&
+			strcmp(name, OCF_IO_CLASS_PREFETCH_REGION_NAME)) {
+		cas_printf(LOG_ERR, "IO class %d must have the default name '%s'\n",
+				OCF_IO_CLASS_PREFETCH_REGION,
+				OCF_IO_CLASS_PREFETCH_REGION_NAME);
+		return FAILURE;
+	}
+	if (part_id != OCF_IO_CLASS_PREFETCH_REGION &&
+			!strcmp(name, OCF_IO_CLASS_PREFETCH_REGION_NAME)) {
+		cas_printf(LOG_ERR, "The name '%s' is reserved for IO class %d\n",
+				OCF_IO_CLASS_PREFETCH_REGION_NAME,
+				OCF_IO_CLASS_PREFETCH_REGION);
 		return FAILURE;
 	}
 

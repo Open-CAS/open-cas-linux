@@ -40,6 +40,7 @@ struct cas_nl_stats {
 	uint64_t req_wr_pt;
 	uint64_t req_serviced;
 	uint64_t req_prefetch_readahead;
+	uint64_t req_prefetch_region;
 	uint64_t req_cleaner;
 	uint64_t req_total;
 
@@ -62,6 +63,9 @@ struct cas_nl_stats {
 	/* Prefetch (4 KiB units) */
 	uint64_t prefetch_core_rd_readahead;
 	uint64_t prefetch_cache_wr_readahead;
+	uint64_t prefetch_core_rd_region;
+	uint64_t prefetch_cache_wr_region;
+	/* The figures below are totals over every prefetcher */
 	uint64_t prefetch_claimed_cache_rd;
 	uint64_t prefetch_claimed_pt;
 	uint64_t prefetch_claimed_partial;

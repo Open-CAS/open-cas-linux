@@ -797,6 +797,19 @@ static struct cas_param cas_cache_params[] = {
 		.transform_value = val_to_kib_transform,
 	},
 
+	/* Prefetch region params */
+	[cache_param_prefetch_region_size] = {
+		.name = "Region size [KiB]",
+		.transform_value = val_to_kib_transform,
+	},
+	[cache_param_prefetch_region_count] = {
+		.name = "Region count",
+	},
+	[cache_param_prefetch_region_max_io_size] = {
+		.name = "Maximum IO size [KiB]",
+		.transform_value = val_to_kib_transform,
+	},
+
 	/* Dirty limit */
 	[cache_param_dirty_limit_policy] = {
 		.name = "Dirty limit policy",
@@ -838,7 +851,7 @@ static struct cas_param cas_cache_params[] = {
 	" <%d-%d> (default: %d)"
 
 #define PREFETCH_POLICY_DESC "Prefetch policy. " \
-	"Comma-separated list of: {readahead|none}"
+	"Comma-separated list of: {readahead|region|none}"
 
 #define DIRTY_LIMIT_POLICY_DESC "Dirty limit policy. " \
 	"Available policies: {never|always}"
@@ -849,6 +862,13 @@ static struct cas_param cas_cache_params[] = {
 
 #define PREFETCH_READAHEAD_THRESHOLD_DESC "Readahead threshold - minimum sequential " \
 	"stream bytes before prefetching [KiB]"
+
+#define PREFETCH_REGION_SIZE_DESC "Size of the aligned region completed around a " \
+	"demand read (must be a power of two) <%d-%d>[KiB] (default: %d KiB)"
+#define PREFETCH_REGION_COUNT_DESC "Number of regions to fetch forward including " \
+	"the one the read is in <%d-%d> (default: %d)"
+#define PREFETCH_REGION_MAX_IO_SIZE_DESC "Requests larger than this are left " \
+	"alone <%d-%d>[KiB] (default: %d KiB)"
 
 #define PROMOTION_POLICY_TYPE_DESC "Promotion policy type. "\
 	"Available policy types: {always|nhit}"
@@ -883,6 +903,24 @@ static cli_namespace set_param_namespace = {
 				OCF_PF_READAHEAD_MIN_THRESHOLD / KiB,
 				OCF_PF_READAHEAD_MAX_THRESHOLD / KiB,
 				OCF_PF_READAHEAD_DEFAULT_THRESHOLD / KiB},
+		CACHE_PARAMS_NS_END()
+
+		CACHE_PARAMS_NS_BEGIN("prefetch-region", "Prefetch region parameters")
+			{'s', "region-size", PREFETCH_REGION_SIZE_DESC, 1, "KiB",
+				CLI_OPTION_RANGE_INT | CLI_OPTION_DEFAULT_INT,
+				OCF_PF_REGION_SIZE_MIN / KiB,
+				OCF_PF_REGION_SIZE_MAX / KiB,
+				OCF_PF_REGION_SIZE_DEFAULT / KiB},
+			{'c', "region-count", PREFETCH_REGION_COUNT_DESC, 1, "NUMBER",
+				CLI_OPTION_RANGE_INT | CLI_OPTION_DEFAULT_INT,
+				OCF_PF_REGION_COUNT_MIN,
+				OCF_PF_REGION_COUNT_MAX,
+				OCF_PF_REGION_COUNT_DEFAULT},
+			{'m', "max-io-size", PREFETCH_REGION_MAX_IO_SIZE_DESC, 1, "KiB",
+				CLI_OPTION_RANGE_INT | CLI_OPTION_DEFAULT_INT,
+				OCF_PF_REGION_MAX_IO_SIZE_MIN / KiB,
+				OCF_PF_REGION_MAX_IO_SIZE_MAX / KiB,
+				OCF_PF_REGION_MAX_IO_SIZE_DEFAULT / KiB},
 		CACHE_PARAMS_NS_END()
 
 		CACHE_PARAMS_NS_BEGIN("dirty-limit", "Dirty data limit parameters")
@@ -1171,6 +1209,42 @@ int set_param_prefetch_readahead_handle_option(char *opt, const char **arg)
 	return SUCCESS;
 }
 
+int set_param_prefetch_region_handle_option(char *opt, const char **arg)
+{
+	if (!strcmp(opt, "region-size")) {
+		if (validate_str_num_sbd(arg[0], "region size",
+				OCF_PF_REGION_SIZE_MIN / KiB,
+				OCF_PF_REGION_SIZE_MAX / KiB))
+			return FAILURE;
+
+		SET_CACHE_PARAM(cache_param_prefetch_region_size,
+				strtoul(arg[0], NULL, 10) * KiB);
+
+	} else if (!strcmp(opt, "region-count")) {
+		if (validate_str_num(arg[0], "region count",
+				OCF_PF_REGION_COUNT_MIN,
+				OCF_PF_REGION_COUNT_MAX))
+			return FAILURE;
+
+		SET_CACHE_PARAM(cache_param_prefetch_region_count,
+				strtoul(arg[0], NULL, 10));
+
+	} else if (!strcmp(opt, "max-io-size")) {
+		if (validate_str_num(arg[0], "maximum IO size",
+				OCF_PF_REGION_MAX_IO_SIZE_MIN / KiB,
+				OCF_PF_REGION_MAX_IO_SIZE_MAX / KiB))
+			return FAILURE;
+
+		SET_CACHE_PARAM(cache_param_prefetch_region_max_io_size,
+				strtoul(arg[0], NULL, 10) * KiB);
+
+	} else {
+		return FAILURE;
+	}
+
+	return SUCCESS;
+}
+
 int set_param_dirty_limit_handle_option(char *opt, const char **arg)
 {
 	if (!strcmp(opt, "policy")) {
@@ -1257,6 +1331,9 @@ int set_param_namespace_handle_option(char *namespace, char *opt, const char **a
 	} else if (!strcmp(namespace, "prefetch-readahead")) {
 		return cache_param_handle_option_generic(opt, arg,
 				set_param_prefetch_readahead_handle_option);
+	} else if (!strcmp(namespace, "prefetch-region")) {
+		return cache_param_handle_option_generic(opt, arg,
+				set_param_prefetch_region_handle_option);
 	} else if (!strcmp(namespace, "dirty-limit")) {
 		return cache_param_handle_option_generic(opt, arg,
 				set_param_dirty_limit_handle_option);
@@ -1323,6 +1400,7 @@ static cli_namespace get_param_namespace = {
 		GET_CORE_PARAMS_NS("seq-cutoff", "Sequential cutoff parameters")
 		GET_CACHE_PARAMS_NS("prefetch", "Prefetch policy parameters")
 		GET_CACHE_PARAMS_NS("prefetch-readahead", "Prefetch readahead parameters")
+		GET_CACHE_PARAMS_NS("prefetch-region", "Prefetch region parameters")
 		GET_CACHE_PARAMS_NS("dirty-limit", "Dirty data limit parameters")
 		GET_CACHE_PARAMS_NS("cleaning", "Cleaning policy parameters")
 		GET_CACHE_PARAMS_NS("cleaning-alru", "Cleaning policy ALRU parameters")
@@ -1365,6 +1443,12 @@ int get_param_namespace_handle_option(char *namespace, char *opt, const char **a
 				get_param_handle_option);
 	} else if (!strcmp(namespace, "prefetch-readahead")) {
 		SELECT_CACHE_PARAM(cache_param_prefetch_readahead_threshold);
+		return cache_param_handle_option_generic(opt, arg,
+				get_param_handle_option);
+	} else if (!strcmp(namespace, "prefetch-region")) {
+		SELECT_CACHE_PARAM(cache_param_prefetch_region_size);
+		SELECT_CACHE_PARAM(cache_param_prefetch_region_count);
+		SELECT_CACHE_PARAM(cache_param_prefetch_region_max_io_size);
 		return cache_param_handle_option_generic(opt, arg,
 				get_param_handle_option);
 	} else if (!strcmp(namespace, "dirty-limit")) {

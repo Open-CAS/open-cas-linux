@@ -284,6 +284,9 @@ static void parse_stats(struct nlattr *nest, struct cas_nl_stats *s)
 		case CAS_NL_STATS_A_REQ_PREFETCH_READAHEAD:
 			s->req_prefetch_readahead = nla_get_u64(nla);
 			break;
+		case CAS_NL_STATS_A_REQ_PREFETCH_REGION:
+			s->req_prefetch_region = nla_get_u64(nla);
+			break;
 		case CAS_NL_STATS_A_REQ_CLEANER:
 			s->req_cleaner = nla_get_u64(nla);
 			break;
@@ -331,6 +334,12 @@ static void parse_stats(struct nlattr *nest, struct cas_nl_stats *s)
 			break;
 		case CAS_NL_STATS_A_PREFETCH_CACHE_WR_READAHEAD:
 			s->prefetch_cache_wr_readahead = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_CORE_RD_REGION:
+			s->prefetch_core_rd_region = nla_get_u64(nla);
+			break;
+		case CAS_NL_STATS_A_PREFETCH_CACHE_WR_REGION:
+			s->prefetch_cache_wr_region = nla_get_u64(nla);
 			break;
 		case CAS_NL_STATS_A_PREFETCH_CLAIMED_CACHE_RD:
 			s->prefetch_claimed_cache_rd = nla_get_u64(nla);

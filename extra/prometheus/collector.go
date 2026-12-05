@@ -78,6 +78,7 @@ type statsDescs struct {
 	reqWrPT            *prometheus.Desc
 	reqServiced        *prometheus.Desc
 	reqPrefetchRA      *prometheus.Desc
+	reqPrefetchRG      *prometheus.Desc
 	reqCleaner         *prometheus.Desc
 	reqTotal           *prometheus.Desc
 	blocksCoreRd       *prometheus.Desc
@@ -94,6 +95,8 @@ type statsDescs struct {
 	blocksPTTotal      *prometheus.Desc
 	prefetchCoreRdRA   *prometheus.Desc
 	prefetchCacheWrRA  *prometheus.Desc
+	prefetchCoreRdRG   *prometheus.Desc
+	prefetchCacheWrRG  *prometheus.Desc
 	blocksCleanerCacheRd *prometheus.Desc
 	blocksCleanerCoreWr  *prometheus.Desc
 	errorsCoreRd       *prometheus.Desc
@@ -125,6 +128,7 @@ func newStatsDescs(prefix string, labels []string, includeErrors bool) statsDesc
 		reqWrPT:            prometheus.NewDesc(prefix+"_requests_write_passthrough_total", "Write pass-through", labels, nil),
 		reqServiced:        prometheus.NewDesc(prefix+"_requests_serviced_total", "Requests serviced from cache", labels, nil),
 		reqPrefetchRA:      prometheus.NewDesc(prefix+"_requests_prefetch_readahead_total", "Readahead prefetch requests", labels, nil),
+		reqPrefetchRG:      prometheus.NewDesc(prefix+"_requests_prefetch_region_total", "Region prefetch requests", labels, nil),
 		reqCleaner:         prometheus.NewDesc(prefix+"_requests_cleaner_total", "Cleaner requests", labels, nil),
 		reqTotal:           prometheus.NewDesc(prefix+"_requests_total", "Total requests", labels, nil),
 		blocksCoreRd:       prometheus.NewDesc(prefix+"_blocks_core_read_total", "Blocks read from core (4 KiB)", labels, nil),
@@ -141,6 +145,8 @@ func newStatsDescs(prefix string, labels []string, includeErrors bool) statsDesc
 		blocksPTTotal:      prometheus.NewDesc(prefix+"_blocks_passthrough_total", "Total blocks pass-through (4 KiB)", labels, nil),
 		prefetchCoreRdRA:   prometheus.NewDesc(prefix+"_prefetch_core_read_readahead_total", "Blocks read from core by readahead prefetch (4 KiB)", labels, nil),
 		prefetchCacheWrRA:  prometheus.NewDesc(prefix+"_prefetch_cache_write_readahead_total", "Blocks written to cache by readahead prefetch (4 KiB)", labels, nil),
+		prefetchCoreRdRG:   prometheus.NewDesc(prefix+"_prefetch_core_read_region_total", "Blocks read from core by region prefetch (4 KiB)", labels, nil),
+		prefetchCacheWrRG:  prometheus.NewDesc(prefix+"_prefetch_cache_write_region_total", "Blocks written to cache by region prefetch (4 KiB)", labels, nil),
 		blocksCleanerCacheRd: prometheus.NewDesc(prefix+"_blocks_cleaner_cache_read_total", "Blocks read from cache by cleaner (4 KiB)", labels, nil),
 		blocksCleanerCoreWr:  prometheus.NewDesc(prefix+"_blocks_cleaner_core_write_total", "Blocks written to core by cleaner (4 KiB)", labels, nil),
 	}
@@ -161,12 +167,14 @@ func (s *statsDescs) all() []*prometheus.Desc {
 		s.usageOccupancy, s.usageFree, s.usageClean, s.usageDirty,
 		s.reqRdHits, s.reqRdDeferred, s.reqRdPartialMisses, s.reqRdFullMisses, s.reqRdTotal,
 		s.reqWrHits, s.reqWrDeferred, s.reqWrPartialMisses, s.reqWrFullMisses, s.reqWrTotal,
-		s.reqRdPT, s.reqWrPT, s.reqServiced, s.reqPrefetchRA, s.reqCleaner, s.reqTotal,
+		s.reqRdPT, s.reqWrPT, s.reqServiced, s.reqPrefetchRA, s.reqPrefetchRG,
+		s.reqCleaner, s.reqTotal,
 		s.blocksCoreRd, s.blocksCoreWr, s.blocksCoreTotal,
 		s.blocksCacheRd, s.blocksCacheWr, s.blocksCacheTotal,
 		s.blocksVolumeRd, s.blocksVolumeWr, s.blocksVolumeTotal,
 		s.blocksPTRd, s.blocksPTWr, s.blocksPTTotal,
 		s.prefetchCoreRdRA, s.prefetchCacheWrRA,
+		s.prefetchCoreRdRG, s.prefetchCacheWrRG,
 		s.blocksCleanerCacheRd, s.blocksCleanerCoreWr,
 		s.errorsCoreRd, s.errorsCoreWr, s.errorsCoreTotal,
 		s.errorsCacheRd, s.errorsCacheWr, s.errorsCacheTotal,
@@ -218,6 +226,7 @@ func (s *statsDescs) collect(ch chan<- prometheus.Metric, st *C.struct_cas_nl_st
 	counter(s.reqWrPT, st.req_wr_pt)
 	counter(s.reqServiced, st.req_serviced)
 	counter(s.reqPrefetchRA, st.req_prefetch_readahead)
+	counter(s.reqPrefetchRG, st.req_prefetch_region)
 	counter(s.reqCleaner, st.req_cleaner)
 	counter(s.reqTotal, st.req_total)
 
@@ -235,6 +244,8 @@ func (s *statsDescs) collect(ch chan<- prometheus.Metric, st *C.struct_cas_nl_st
 	counter(s.blocksPTTotal, st.blocks_pt_total)
 	counter(s.prefetchCoreRdRA, st.prefetch_core_rd_readahead)
 	counter(s.prefetchCacheWrRA, st.prefetch_cache_wr_readahead)
+	counter(s.prefetchCoreRdRG, st.prefetch_core_rd_region)
+	counter(s.prefetchCacheWrRG, st.prefetch_cache_wr_region)
 	counter(s.blocksCleanerCacheRd, st.blocks_cleaner_cache_rd)
 	counter(s.blocksCleanerCoreWr, st.blocks_cleaner_core_wr)
 

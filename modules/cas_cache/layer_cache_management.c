@@ -4375,6 +4375,21 @@ int cache_mngt_set_cache_params(struct kcas_set_cache_param *info)
 				ocf_pf_readahead, ocf_readahead_threshold,
 				info->param_value);
 		break;
+	case cache_param_prefetch_region_size:
+		result = cache_mngt_set_prefetch_param(cache,
+				ocf_pf_region, ocf_pf_region_size,
+				info->param_value);
+		break;
+	case cache_param_prefetch_region_count:
+		result = cache_mngt_set_prefetch_param(cache,
+				ocf_pf_region, ocf_pf_region_count,
+				info->param_value);
+		break;
+	case cache_param_prefetch_region_max_io_size:
+		result = cache_mngt_set_prefetch_param(cache,
+				ocf_pf_region, ocf_pf_region_max_io_size,
+				info->param_value);
+		break;
 	case cache_param_dirty_limit_policy:
 		result = cache_mngt_set_dirty_limit_policy(cache,
 				info->param_value);
@@ -4467,6 +4482,21 @@ int cache_mngt_get_cache_params(struct kcas_get_cache_param *info)
 	case cache_param_prefetch_readahead_threshold:
 		result = cache_mngt_get_prefetch_param(cache,
 				ocf_pf_readahead, ocf_readahead_threshold,
+				&info->param_value);
+		break;
+	case cache_param_prefetch_region_size:
+		result = cache_mngt_get_prefetch_param(cache,
+				ocf_pf_region, ocf_pf_region_size,
+				&info->param_value);
+		break;
+	case cache_param_prefetch_region_count:
+		result = cache_mngt_get_prefetch_param(cache,
+				ocf_pf_region, ocf_pf_region_count,
+				&info->param_value);
+		break;
+	case cache_param_prefetch_region_max_io_size:
+		result = cache_mngt_get_prefetch_param(cache,
+				ocf_pf_region, ocf_pf_region_max_io_size,
 				&info->param_value);
 		break;
 	case cache_param_dirty_limit_policy:
