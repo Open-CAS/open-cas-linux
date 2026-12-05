@@ -54,6 +54,7 @@ static struct cas_error_map_entry cas_ocf_error_map[] = {
 	{ OCF_ERR_CORE_UUID_EXISTS,		EINVAL	},
 	{ OCF_ERR_CACHE_LINE_SIZE_MISMATCH,	EINVAL	},
 	{ OCF_ERR_CACHE_STANDBY,		EBUSY	},
+	{ OCF_ERR_CACHE_DETACHED,		ENODEV	},
 };
 
 static struct cas_error_map_entry cas_error_map[] = {
