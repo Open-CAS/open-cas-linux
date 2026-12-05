@@ -2541,20 +2541,32 @@ static inline int partition_get_line(CSVFILE *csv,
 	}
 	strncpy_s(cnfg->info[part_id].name, sizeof(cnfg->info[part_id].name),
 		  name, strnlen_s(name, sizeof(cnfg->info[part_id].name)));
-	if (0 == part_id && strcmp(name, "unclassified")) {
-		cas_printf(LOG_ERR, "IO class 0 must have the default name 'unclassified'\n");
-		return FAILURE;
-	}
-	if (OCF_IO_CLASS_PREFETCH == part_id &&
-			strcmp(name, OCF_IO_CLASS_PREFETCH_NAME)) {
+	if (part_id == OCF_IO_CLASS_UNCLASSIFIED &&
+			strcmp(name, OCF_IO_CLASS_UNCLASSIFIED_NAME)) {
 		cas_printf(LOG_ERR, "IO class %d must have the default name '%s'\n",
-				OCF_IO_CLASS_PREFETCH, OCF_IO_CLASS_PREFETCH_NAME);
+				OCF_IO_CLASS_UNCLASSIFIED,
+				OCF_IO_CLASS_UNCLASSIFIED_NAME);
 		return FAILURE;
 	}
-	if (OCF_IO_CLASS_PREFETCH != part_id &&
-			!strcmp(name, OCF_IO_CLASS_PREFETCH_NAME)) {
+	if (part_id != OCF_IO_CLASS_UNCLASSIFIED &&
+			!strcmp(name, OCF_IO_CLASS_UNCLASSIFIED_NAME)) {
 		cas_printf(LOG_ERR, "The name '%s' is reserved for IO class %d\n",
-				OCF_IO_CLASS_PREFETCH_NAME, OCF_IO_CLASS_PREFETCH);
+				OCF_IO_CLASS_UNCLASSIFIED_NAME,
+				OCF_IO_CLASS_UNCLASSIFIED);
+		return FAILURE;
+	}
+	if (part_id == OCF_IO_CLASS_PREFETCH_READAHEAD &&
+			strcmp(name, OCF_IO_CLASS_PREFETCH_READAHEAD_NAME)) {
+		cas_printf(LOG_ERR, "IO class %d must have the default name '%s'\n",
+				OCF_IO_CLASS_PREFETCH_READAHEAD,
+				OCF_IO_CLASS_PREFETCH_READAHEAD_NAME);
+		return FAILURE;
+	}
+	if (part_id != OCF_IO_CLASS_PREFETCH_READAHEAD &&
+			!strcmp(name, OCF_IO_CLASS_PREFETCH_READAHEAD_NAME)) {
+		cas_printf(LOG_ERR, "The name '%s' is reserved for IO class %d\n",
+				OCF_IO_CLASS_PREFETCH_READAHEAD_NAME,
+				OCF_IO_CLASS_PREFETCH_READAHEAD);
 		return FAILURE;
 	}
 
