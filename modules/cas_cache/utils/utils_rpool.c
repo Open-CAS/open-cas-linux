@@ -101,7 +101,7 @@ static void _cas_rpool_pre_alloc_do(struct work_struct *ws)
 void cas_rpool_destroy(struct cas_reserve_pool *rpool_master,
 		cas_rpool_del rpool_del, void *allocator_ctx)
 {
-	int i, cpu_no = num_online_cpus();
+	int i;
 	struct _cas_reserve_pool_per_cpu *current_rpool = NULL;
 	struct list_head *item = NULL, *next = NULL;
 	void *entry;
@@ -116,7 +116,7 @@ void cas_rpool_destroy(struct cas_reserve_pool *rpool_master,
 		return;
 	}
 
-	for (i = 0; i < cpu_no; i++) {
+	for_each_possible_cpu(i) {
 		current_rpool = &rpool_master->rpools[i];
 
 		CAS_DEBUG_PARAM("Destroyed reserve poll [%s] for cpu %d",
@@ -147,7 +147,7 @@ struct cas_reserve_pool *cas_rpool_create(uint32_t limit, char *name,
 		uint32_t entry_size, cas_rpool_new rpool_new,
 		cas_rpool_del rpool_del, void *allocator_ctx)
 {
-	int i, cpu_no = num_online_cpus();
+	int i;
 	struct cas_reserve_pool *rpool_master = NULL;
 	struct _cas_reserve_pool_per_cpu *current_rpool = NULL;
 	struct _cas_rpool_pre_alloc_info info;
@@ -160,8 +160,8 @@ struct cas_reserve_pool *cas_rpool_create(uint32_t limit, char *name,
 	if (!rpool_master)
 		goto error;
 
-	rpool_master->rpools = kzalloc(sizeof(*rpool_master->rpools) * cpu_no,
-			GFP_KERNEL);
+	rpool_master->rpools = kcalloc(nr_cpu_ids,
+			sizeof(*rpool_master->rpools), GFP_KERNEL);
 	if (!rpool_master->rpools)
 		goto error;
 
@@ -173,11 +173,13 @@ struct cas_reserve_pool *cas_rpool_create(uint32_t limit, char *name,
 	info.rpool_new = rpool_new;
 	info.allocator_ctx = allocator_ctx;
 
-	for (i = 0; i < cpu_no; i++) {
+	for_each_possible_cpu(i) {
 		current_rpool = &rpool_master->rpools[i];
 		spin_lock_init(&current_rpool->lock);
 		INIT_LIST_HEAD(&current_rpool->list);
+	}
 
+	for_each_online_cpu(i) {
 		init_completion(&info.cmpl);
 		INIT_WORK_ONSTACK(&info.ws, _cas_rpool_pre_alloc_do);
 		schedule_work_on(i, &info.ws);
