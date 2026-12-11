@@ -57,6 +57,8 @@ class CacheStats:
                     self.request_stats = RequestStats(stats_dict, percentage_val)
                 case StatsFilter.blk:
                     self.block_stats = BlockStats(stats_dict, percentage_val)
+                case StatsFilter.pf:
+                    self.prefetch_stats = PrefetchStats(stats_dict, percentage_val)
                 case StatsFilter.err:
                     self.error_stats = ErrorStats(stats_dict, percentage_val)
 
@@ -98,6 +100,8 @@ class CoreStats:
                     self.request_stats = RequestStats(stats_dict, percentage_val)
                 case StatsFilter.blk:
                     self.block_stats = BlockStats(stats_dict, percentage_val)
+                case StatsFilter.pf:
+                    self.prefetch_stats = PrefetchStats(stats_dict, percentage_val)
                 case StatsFilter.err:
                     self.error_stats = ErrorStats(stats_dict, percentage_val)
 
@@ -142,6 +146,8 @@ class CoreIoClassStats:
                     self.request_stats = RequestStats(stats_dict, percentage_val)
                 case StatsFilter.blk:
                     self.block_stats = BlockStats(stats_dict, percentage_val)
+                case StatsFilter.pf:
+                    self.prefetch_stats = PrefetchStats(stats_dict, percentage_val)
 
         if stats_dict:
             raise Exception(f"Unknown stat(s) left after parsing output cmd\n{stats_dict}")
@@ -642,17 +648,17 @@ class BlockStats:
         )
 
         unit = UnitType.percentage if percentage_val else UnitType.block_4k
-        self.prefetch_core_reads_readahead = parse_value(
-            value=stats_dict[f"Prefetch core reads: readahead {unit}"], unit_type=unit
+        self.prefetch_core_reads = parse_value(
+            value=stats_dict[f"Prefetch reads from core {unit}"], unit_type=unit
         )
-        self.prefetch_cache_writes_readahead = parse_value(
-            value=stats_dict[f"Prefetch cache writes: readahead {unit}"], unit_type=unit
+        self.prefetch_cache_writes = parse_value(
+            value=stats_dict[f"Prefetch writes to cache {unit}"], unit_type=unit
         )
         self.cleaner_cache_reads = parse_value(
-            value=stats_dict[f"Cleaner cache reads {unit}"], unit_type=unit
+            value=stats_dict[f"Cleaner reads from cache {unit}"], unit_type=unit
         )
         self.cleaner_core_writes = parse_value(
-            value=stats_dict[f"Cleaner core writes {unit}"], unit_type=unit
+            value=stats_dict[f"Cleaner writes to core {unit}"], unit_type=unit
         )
 
         for unit in [UnitType.percentage, UnitType.block_4k]:
@@ -660,10 +666,10 @@ class BlockStats:
                 del stats_dict[f"Reads from {device} {unit}"]
                 del stats_dict[f"Writes to {device} {unit}"]
                 del stats_dict[f"Total to/from {device} {unit}"]
-            del stats_dict[f"Prefetch core reads: readahead {unit}"]
-            del stats_dict[f"Prefetch cache writes: readahead {unit}"]
-            del stats_dict[f"Cleaner cache reads {unit}"]
-            del stats_dict[f"Cleaner core writes {unit}"]
+            del stats_dict[f"Prefetch reads from core {unit}"]
+            del stats_dict[f"Prefetch writes to cache {unit}"]
+            del stats_dict[f"Cleaner reads from cache {unit}"]
+            del stats_dict[f"Cleaner writes to core {unit}"]
 
     def __str__(self):
         return (
@@ -671,8 +677,8 @@ class BlockStats:
             f"Core(s):\n{self.core}"
             f"Cache:\n{self.cache}"
             f"Exported object(s):\n{self.exp_obj}"
-            f"Prefetch core reads (readahead): {self.prefetch_core_reads_readahead}\n"
-            f"Prefetch cache writes (readahead): {self.prefetch_cache_writes_readahead}\n"
+            f"Prefetch core reads: {self.prefetch_core_reads}\n"
+            f"Prefetch cache writes: {self.prefetch_cache_writes}\n"
             f"Cleaner cache reads: {self.cleaner_cache_reads}\n"
             f"Cleaner core writes: {self.cleaner_core_writes}\n"
         )
@@ -684,8 +690,8 @@ class BlockStats:
             self.core == other.core
             and self.cache == other.cache
             and self.exp_obj == other.exp_obj
-            and self.prefetch_core_reads_readahead == other.prefetch_core_reads_readahead
-            and self.prefetch_cache_writes_readahead == other.prefetch_cache_writes_readahead
+            and self.prefetch_core_reads == other.prefetch_core_reads
+            and self.prefetch_cache_writes == other.prefetch_cache_writes
             and self.cleaner_cache_reads == other.cleaner_cache_reads
             and self.cleaner_core_writes == other.cleaner_core_writes
         )
@@ -697,12 +703,8 @@ class BlockStats:
         stats.core = self.core + other.core
         stats.cache = self.cache + other.cache
         stats.exp_obj = self.exp_obj + other.exp_obj
-        stats.prefetch_core_reads_readahead = (
-            self.prefetch_core_reads_readahead + other.prefetch_core_reads_readahead
-        )
-        stats.prefetch_cache_writes_readahead = (
-            self.prefetch_cache_writes_readahead + other.prefetch_cache_writes_readahead
-        )
+        stats.prefetch_core_reads = self.prefetch_core_reads + other.prefetch_core_reads
+        stats.prefetch_cache_writes = self.prefetch_cache_writes + other.prefetch_cache_writes
         stats.cleaner_cache_reads = self.cleaner_cache_reads + other.cleaner_cache_reads
         stats.cleaner_core_writes = self.cleaner_core_writes + other.cleaner_core_writes
         return stats
@@ -721,11 +723,93 @@ class BlockStats:
                     f"Total to/from {device} {unit}" : 0,
                     })
             stats_dict.update({
-                f"Prefetch core reads: readahead {unit}" : 0,
-                f"Prefetch cache writes: readahead {unit}" : 0,
-                f"Cleaner cache reads {unit}" : 0,
-                f"Cleaner core writes {unit}" : 0,
+                f"Prefetch reads from core {unit}" : 0,
+                f"Prefetch writes to cache {unit}" : 0,
+                f"Cleaner reads from cache {unit}" : 0,
+                f"Cleaner writes to core {unit}" : 0,
                 })
+        return cls(stats_dict, percentage_val)
+
+
+class PrefetchStats:
+    """The casadm prefetch table: rows "<policy>: <description>" (see
+    print_prefetch_policy_stats() in casadm/statistics_model.c), attributes
+    <stem>_<policy>, e.g. core_reads_readahead or core_reads_total.
+    """
+
+    # (attribute stem, row description) of block counts, additive across IO classes
+    additive_rows = (
+        ("core_reads", "reads from core"),
+        ("cache_writes", "writes to cache"),
+        ("claimed_by_cache_read", "claimed by cache read (used)"),
+        ("claimed_by_pass_through", "claimed by pass-through"),
+        ("claimed_by_partial_miss", "claimed by partial miss"),
+        ("claimed_by_write", "claimed by write"),
+        ("claimed_unfilled", "claimed before data landed"),
+        ("evicted", "evicted unclaimed"),
+        ("outstanding", "outstanding"),
+        ("demand_displaced", "demand blocks displaced"),
+    )
+    # ratios: not additive, so __eq__ and __add__ skip them
+    ratio_rows = (
+        ("used_coverage", "used coverage"),
+        ("predicted_coverage", "predicted coverage"),
+        ("amplification", "read amplification"),
+    )
+    policies = ("readahead", "region", "total")
+
+    @classmethod
+    def row_titles(cls, unit):
+        for policy in cls.policies:
+            for _, desc in cls.additive_rows + cls.ratio_rows:
+                yield f"{policy}: {desc} {unit}"
+
+    def __init__(self, stats_dict, percentage_val: bool = False):
+        unit = UnitType.percentage if percentage_val else UnitType.block_4k
+        for policy in self.policies:
+            for stem, desc in self.additive_rows + self.ratio_rows:
+                setattr(self, f"{stem}_{policy}", parse_value(
+                    value=stats_dict[f"{policy}: {desc} {unit}"], unit_type=unit
+                ))
+
+        for unit in [UnitType.percentage, UnitType.block_4k]:
+            for title in self.row_titles(unit):
+                del stats_dict[title]
+
+    def _additive_attrs(self):
+        for policy in self.policies:
+            for stem, _ in self.additive_rows:
+                yield f"{stem}_{policy}"
+
+    def __str__(self):
+        lines = []
+        for policy in self.policies:
+            for stem, desc in self.additive_rows + self.ratio_rows:
+                lines.append(f"{policy}: {desc}: {getattr(self, f'{stem}_{policy}')}")
+        return "\n".join(lines) + "\n"
+
+    def __eq__(self, other):
+        if not other:
+            return False
+        return all(getattr(self, attr) == getattr(other, attr)
+                   for attr in self._additive_attrs())
+
+    def __add__(self, other):
+        if not other:
+            return False
+        stats = copy.copy(self)
+        for attr in self._additive_attrs():
+            setattr(stats, attr, getattr(self, attr) + getattr(other, attr))
+        return stats
+
+    def __iter__(self):
+        return iter([getattr(self, stats_item) for stats_item in self.__dict__])
+
+    @classmethod
+    def zero(cls, percentage_val: bool = False):
+        stats_dict = {}
+        for unit in [UnitType.percentage, UnitType.block_4k]:
+            stats_dict.update({title: 0 for title in cls.row_titles(unit)})
         return cls(stats_dict, percentage_val)
 
 
@@ -890,6 +974,7 @@ def _get_section_filters(filter: List[StatsFilter], io_class_stats: bool = False
             StatsFilter.usage,
             StatsFilter.req,
             StatsFilter.blk,
+            StatsFilter.pf,
             StatsFilter.err,
         ]
     else:

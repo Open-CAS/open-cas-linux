@@ -40,6 +40,7 @@ struct cas_nl_core_dump {
 	struct ocf_stats_usage usage;
 	struct ocf_stats_requests req;
 	struct ocf_stats_blocks blocks;
+	struct ocf_stats_prefetch prefetch;
 	struct ocf_stats_errors errors;
 	uint32_t seq_cutoff_threshold;
 	uint32_t seq_cutoff_policy;
@@ -52,6 +53,7 @@ struct cas_nl_ioclass_dump {
 	struct ocf_stats_usage usage;
 	struct ocf_stats_requests req;
 	struct ocf_stats_blocks blocks;
+	struct ocf_stats_prefetch prefetch;
 };
 
 struct cas_nl_cache_dump {
@@ -61,6 +63,7 @@ struct cas_nl_cache_dump {
 	struct ocf_stats_usage usage;
 	struct ocf_stats_requests req;
 	struct ocf_stats_blocks blocks;
+	struct ocf_stats_prefetch prefetch;
 	struct ocf_stats_errors errors;
 	/* Cleaning parameters */
 	uint32_t cleaning_policy;
@@ -106,7 +109,7 @@ static void cas_nl_collect_core(ocf_cache_t cache, uint16_t core_id,
 	dst->exp_obj_exists = cas_core_exp_obj_exists(core);
 
 	ocf_stats_collect_core(core, &dst->usage, &dst->req,
-			&dst->blocks, &dst->errors);
+			&dst->blocks, &dst->prefetch, &dst->errors);
 
 	ocf_mngt_core_get_seq_cutoff_threshold(core,
 			&dst->seq_cutoff_threshold);
@@ -166,7 +169,8 @@ static int cas_nl_collect_io_classes(ocf_cache_t cache,
 		ocf_stats_collect_part_cache(cache, i,
 				&dst->io_classes[j].usage,
 				&dst->io_classes[j].req,
-				&dst->io_classes[j].blocks);
+				&dst->io_classes[j].blocks,
+				&dst->io_classes[j].prefetch);
 		j++;
 	}
 
@@ -250,7 +254,7 @@ static int cas_nl_collect_cache(uint16_t cache_id,
 	}
 
 	ocf_stats_collect_cache(cache, &dst->usage, &dst->req,
-			&dst->blocks, &dst->errors);
+			&dst->blocks, &dst->prefetch, &dst->errors);
 
 	cas_nl_collect_cleaning_params(cache, dst);
 	cas_nl_collect_promotion_params(cache, dst);
@@ -327,6 +331,7 @@ static int cas_nl_put_stats(struct sk_buff *skb, int attr_id,
 		const struct ocf_stats_usage *usage,
 		const struct ocf_stats_requests *req,
 		const struct ocf_stats_blocks *blocks,
+		const struct ocf_stats_prefetch *prefetch,
 		const struct ocf_stats_errors *errors)
 {
 	struct nlattr *nest;
@@ -376,6 +381,9 @@ static int cas_nl_put_stats(struct sk_buff *skb, int attr_id,
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_REQ_PREFETCH_READAHEAD,
 			req->prefetch[ocf_pf_readahead].value,
 			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_REQ_PREFETCH_REGION,
+			req->prefetch[ocf_pf_region].value,
+			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_REQ_CLEANER,
 			req->cleaner.value, CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_REQ_TOTAL,
@@ -410,19 +418,59 @@ static int cas_nl_put_stats(struct sk_buff *skb, int attr_id,
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_BLOCKS_PT_TOTAL,
 			blocks->pass_through_total.value,
 			CAS_NL_STATS_A_UNSPEC) ||
-	    nla_put_u64_64bit(skb,
-			CAS_NL_STATS_A_BLOCKS_PREFETCH_CORE_RD_READAHEAD,
-			blocks->prefetch_core_rd[ocf_pf_readahead].value,
-			CAS_NL_STATS_A_UNSPEC) ||
-	    nla_put_u64_64bit(skb,
-			CAS_NL_STATS_A_BLOCKS_PREFETCH_CACHE_WR_READAHEAD,
-			blocks->prefetch_cache_wr[ocf_pf_readahead].value,
-			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_BLOCKS_CLEANER_CACHE_RD,
 			blocks->cleaner_cache_rd.value,
 			CAS_NL_STATS_A_UNSPEC) ||
 	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_BLOCKS_CLEANER_CORE_WR,
 			blocks->cleaner_core_wr.value, CAS_NL_STATS_A_UNSPEC))
+		goto nla_failure;
+
+	/* Prefetch */
+	if (nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CORE_RD_READAHEAD,
+			prefetch->policy[ocf_pf_readahead].core_rd.value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CACHE_WR_READAHEAD,
+			prefetch->policy[ocf_pf_readahead].cache_wr.value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CORE_RD_REGION,
+			prefetch->policy[ocf_pf_region].core_rd.value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CACHE_WR_REGION,
+			prefetch->policy[ocf_pf_region].cache_wr.value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CLAIMED_CACHE_RD,
+			prefetch->total.claimed[ocf_pf_claim_cache_read].value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CLAIMED_PT,
+			prefetch->total.claimed[ocf_pf_claim_pass_through].value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CLAIMED_PARTIAL,
+			prefetch->total.claimed[ocf_pf_claim_partial_miss].value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CLAIMED_WR,
+			prefetch->total.claimed[ocf_pf_claim_write].value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_CLAIMED_UNFILLED,
+			prefetch->total.claimed[ocf_pf_claim_unfilled].value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_EVICTED,
+			prefetch->total.evicted.value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_OUTSTANDING,
+			prefetch->total.outstanding.value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_DISPLACED,
+			prefetch->total.displaced.value,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_USED_COVERAGE,
+			prefetch->total.used_coverage.fraction,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_PREDICTED_COVERAGE,
+			prefetch->total.predicted_coverage.fraction,
+			CAS_NL_STATS_A_UNSPEC) ||
+	    nla_put_u64_64bit(skb, CAS_NL_STATS_A_PREFETCH_AMPLIFICATION,
+			prefetch->total.amplification.fraction,
+			CAS_NL_STATS_A_UNSPEC))
 		goto nla_failure;
 
 	/* Errors (optional - NULL for IO class stats) */
@@ -566,7 +614,8 @@ static int cas_nl_put_cache_msg(struct sk_buff *skb, u32 portid, u32 seq,
 
 	/* Statistics */
 	if (cas_nl_put_stats(skb, CAS_NL_CACHE_A_STATS,
-			&c->usage, &c->req, &c->blocks, &c->errors))
+			&c->usage, &c->req, &c->blocks, &c->prefetch,
+			&c->errors))
 		goto nla_failure;
 
 	nla_nest_end(skb, cache_nest);
@@ -632,7 +681,8 @@ static int cas_nl_put_core_msg(struct sk_buff *skb, u32 portid, u32 seq,
 
 	/* Statistics */
 	if (cas_nl_put_stats(skb, CAS_NL_CORE_A_STATS,
-			&c->usage, &c->req, &c->blocks, &c->errors))
+			&c->usage, &c->req, &c->blocks, &c->prefetch,
+			&c->errors))
 		goto nla_failure;
 
 	nla_nest_end(skb, core_nest);
@@ -680,7 +730,7 @@ static int cas_nl_put_ioclass_msg(struct sk_buff *skb, u32 portid, u32 seq,
 
 	/* Statistics (no errors for IO class) */
 	if (cas_nl_put_stats(skb, CAS_NL_IOCLASS_A_STATS,
-			&c->usage, &c->req, &c->blocks, NULL))
+			&c->usage, &c->req, &c->blocks, &c->prefetch, NULL))
 		goto nla_failure;
 
 	nla_nest_end(skb, ioc_nest);

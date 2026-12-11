@@ -13,4 +13,5 @@ IO class id,IO class name,Eviction priority,Allocation,Cache mode
 20,file_size:le:1073741824&done,18,1,default
 21,file_size:gt:1073741824&done,19,1,default
 22,direct&done,20,1,default
-33,prefetch,21,1,default
+33,prefetch-readahead,21,1,default
+34,prefetch-region,21,1,default

@@ -21,13 +21,15 @@ from test_tools.os_tools import get_kernel_version
 
 default_config_file_path = TestRun.TEST_RUN_DATA_PATH + "/opencas_ioclass.conf"
 
-MAX_IO_CLASS_ID = 33
+MAX_IO_CLASS_ID = 34
 MAX_IO_CLASS_PRIORITY = 255
 DEFAULT_IO_CLASS_ID = 0
 DEFAULT_IO_CLASS_PRIORITY = 255
 DEFAULT_IO_CLASS_RULE = "unclassified"
-PREFETCH_IO_CLASS_ID = 33
-PREFETCH_IO_CLASS_RULE = "prefetch"
+PREFETCH_READAHEAD_IO_CLASS_ID = 33
+PREFETCH_READAHEAD_IO_CLASS_RULE = "prefetch-readahead"
+PREFETCH_REGION_IO_CLASS_ID = 34
+PREFETCH_REGION_IO_CLASS_RULE = "prefetch-region"
 MAX_USER_IO_CLASS_ID = 32
 MAX_CLASSIFICATION_DELAY = timedelta(seconds=6)
 IO_CLASS_CONFIG_HEADER = "IO class id,IO class name,Eviction priority,Allocation,Cache mode"
@@ -124,12 +126,26 @@ class IoClass:
         return IoClass(DEFAULT_IO_CLASS_ID, DEFAULT_IO_CLASS_RULE, priority, allocation)
 
     @staticmethod
-    def prefetch(priority=DEFAULT_IO_CLASS_PRIORITY, allocation="1.00"):
-        return IoClass(PREFETCH_IO_CLASS_ID, PREFETCH_IO_CLASS_RULE, priority, allocation)
+    def prefetch_readahead(priority=DEFAULT_IO_CLASS_PRIORITY, allocation="1.00"):
+        return IoClass(
+            PREFETCH_READAHEAD_IO_CLASS_ID,
+            PREFETCH_READAHEAD_IO_CLASS_RULE,
+            priority,
+            allocation,
+        )
+
+    @staticmethod
+    def prefetch_region(priority=DEFAULT_IO_CLASS_PRIORITY, allocation="1.00"):
+        return IoClass(
+            PREFETCH_REGION_IO_CLASS_ID,
+            PREFETCH_REGION_IO_CLASS_RULE,
+            priority,
+            allocation,
+        )
 
     @staticmethod
     def default_list():
-        return [IoClass.default(), IoClass.prefetch()]
+        return [IoClass.default(), IoClass.prefetch_readahead(), IoClass.prefetch_region()]
 
     @staticmethod
     def default_header_dict():
@@ -156,12 +172,17 @@ class IoClass:
                 priority=random.randint(0, max_priority),
                 allocation=f"{random.randint(0, 100) / 100:0.2f}",
             ),
-            IoClass.prefetch(
+            IoClass.prefetch_readahead(
+                priority=random.randint(0, max_priority),
+                allocation=f"{random.randint(0, 100) / 100:0.2f}",
+            ),
+            IoClass.prefetch_region(
                 priority=random.randint(0, max_priority),
                 allocation=f"{random.randint(0, 100) / 100:0.2f}",
             ),
         ]
-        for i in range(1, count - 1):
+        # count includes the three classes above; the others are skipped at random
+        for i in range(1, count - 2):
             if random.choice([True, False]):
                 continue
             random_list.append(

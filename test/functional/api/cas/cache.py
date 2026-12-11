@@ -21,6 +21,7 @@ from api.cas.cache_config import (
     SeqDetectParameters,
     PrefetchPolicy,
     PrefetchParametersReadahead,
+    PrefetchParametersRegion,
     PromotionPolicy,
     PromotionParametersNhit,
     CacheConfig,
@@ -28,7 +29,8 @@ from api.cas.cache_config import (
 from api.cas.casadm_params import StatsFilter
 from api.cas.casadm_parser import (get_cas_devices_dict, get_cores, get_flush_parameters_alru,
                                    get_flush_parameters_acp, get_io_class_list,
-                                   get_prefetch_policy, get_prefetch_parameters_readahead)
+                                   get_prefetch_policy, get_prefetch_parameters_readahead,
+                                   get_prefetch_parameters_region)
 from api.cas.core import Core
 from api.cas.dmesg import get_metadata_size_on_device
 from api.cas.statistics import CacheStats, CacheIoClassStats
@@ -117,6 +119,9 @@ class Cache:
 
     def get_prefetch_parameters_readahead(self) -> PrefetchParametersReadahead:
         return get_prefetch_parameters_readahead(self.cache_id)
+
+    def get_prefetch_parameters_region(self) -> PrefetchParametersRegion:
+        return get_prefetch_parameters_region(self.cache_id)
 
     def get_flush_parameters_acp(self) -> FlushParametersAcp:
         return get_flush_parameters_acp(self.cache_id)
@@ -251,6 +256,14 @@ class Cache:
         return casadm.set_param_prefetch_readahead(
             self.cache_id,
             threshold=readahead_params.threshold,
+        )
+
+    def set_params_prefetch_region(self, region_params: PrefetchParametersRegion) -> Output:
+        return casadm.set_param_prefetch_region(
+            self.cache_id,
+            region_size=region_params.region_size,
+            region_count=region_params.region_count,
+            max_io_size=region_params.max_io_size,
         )
 
     def set_promotion_policy(self, policy: PromotionPolicy) -> Output:
