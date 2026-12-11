@@ -10,6 +10,7 @@
 #include "ocf_env.h"
 #include "../cas_cache.h"
 #include <linux/kmemleak.h>
+#include <linux/cpu.h>
 
 #define CAS_UTILS_RPOOL_DEBUG 0
 #if 1 == CAS_UTILS_RPOOL_DEBUG
@@ -179,6 +180,8 @@ struct cas_reserve_pool *cas_rpool_create(uint32_t limit, char *name,
 		INIT_LIST_HEAD(&current_rpool->list);
 	}
 
+	cpus_read_lock();
+
 	for_each_online_cpu(i) {
 		init_completion(&info.cmpl);
 		INIT_WORK_ONSTACK(&info.ws, _cas_rpool_pre_alloc_do);
@@ -186,12 +189,16 @@ struct cas_reserve_pool *cas_rpool_create(uint32_t limit, char *name,
 		schedule();
 
 		wait_for_completion(&info.cmpl);
-		if (info.error)
+		if (info.error) {
+			cpus_read_unlock();
 			goto error;
+		}
 
 		CAS_DEBUG_PARAM("Created reserve poll [%s] for cpu %d",
 				rpool_master->name, i);
 	}
+
+	cpus_read_unlock();
 
 	return rpool_master;
 error:
