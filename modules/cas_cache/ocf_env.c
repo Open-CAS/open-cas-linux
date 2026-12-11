@@ -1,5 +1,6 @@
 /*
 * Copyright(c) 2012-2022 Intel Corporation
+* Copyright(c) 2026 Unvertical
 * SPDX-License-Identifier: BSD-3-Clause
 */
 
@@ -72,7 +73,9 @@ static void *env_allocator_new_rpool(void *allocator_ctx, int cpu)
 	env_allocator *allocator = (env_allocator*) allocator_ctx;
 	struct _env_allocator_item *item;
 
-	item = kmem_cache_zalloc(allocator->kmem_cache, GFP_NOIO | __GFP_NORETRY);
+	item = kmem_cache_alloc_node(allocator->kmem_cache,
+			GFP_NOIO | __GFP_NORETRY | __GFP_ZERO,
+			cpu_to_node(cpu));
 
 	if (item) {
 		item->from_rpool = 1;

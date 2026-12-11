@@ -59,7 +59,7 @@ static void *_cas_alloc_page_rpool(void *allocator_ctx, int cpu)
 {
 	struct page *page;
 
-	page = alloc_page(GFP_NOIO | __GFP_NORETRY);
+	page = alloc_pages_node(cpu_to_node(cpu), GFP_NOIO | __GFP_NORETRY, 0);
 	if (!page)
 		return NULL;
 
