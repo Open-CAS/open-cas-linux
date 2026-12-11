@@ -65,28 +65,23 @@ struct _cas_rpool_pre_alloc_info {
 		(struct list_head *)((unsigned long)entry + rpool->entry_size \
 				- sizeof(struct list_head))
 
-static void _cas_rpool_pre_alloc_do(struct work_struct *ws)
+static int _cas_rpool_pre_alloc(struct _cas_rpool_pre_alloc_info *info,
+		int cpu)
 {
-	struct _cas_rpool_pre_alloc_info *info =
-			container_of(ws, struct _cas_rpool_pre_alloc_info, ws);
 	struct cas_reserve_pool *rpool_master = info->rpool_master;
 	struct _cas_reserve_pool_per_cpu *current_rpool;
 	struct list_head *item;
 	void *entry;
-	int i, cpu;
+	int i;
 
 	CAS_DEBUG_TRACE();
 
-	cpu = raw_smp_processor_id();
 	current_rpool = &rpool_master->rpools[cpu];
 
 	for (i = 0; i < rpool_master->limit; i++) {
 		entry = info->rpool_new(info->allocator_ctx, cpu);
-		if (!entry) {
-			info->error = -ENOMEM;
-			complete(&info->cmpl);
-			return;
-		}
+		if (!entry)
+			return -ENOMEM;
 		item = RPOOL_ENTRY_TO_ITEM(rpool_master, entry);
 		list_add_tail(item, &current_rpool->list);
 		atomic_inc(&current_rpool->count);
@@ -96,6 +91,15 @@ static void _cas_rpool_pre_alloc_do(struct work_struct *ws)
 			" for cpu %d", atomic_read(&current_rpool->count),
 			rpool_master->name, cpu);
 
+	return 0;
+}
+
+static void _cas_rpool_pre_alloc_do(struct work_struct *ws)
+{
+	struct _cas_rpool_pre_alloc_info *info =
+			container_of(ws, struct _cas_rpool_pre_alloc_info, ws);
+
+	info->error = _cas_rpool_pre_alloc(info, raw_smp_processor_id());
 	complete(&info->cmpl);
 }
 
@@ -182,13 +186,21 @@ struct cas_reserve_pool *cas_rpool_create(uint32_t limit, char *name,
 
 	cpus_read_lock();
 
-	for_each_online_cpu(i) {
-		init_completion(&info.cmpl);
-		INIT_WORK_ONSTACK(&info.ws, _cas_rpool_pre_alloc_do);
-		schedule_work_on(i, &info.ws);
-		schedule();
+	for_each_possible_cpu(i) {
+		if (cpu_online(i)) {
+			init_completion(&info.cmpl);
+			INIT_WORK_ONSTACK(&info.ws, _cas_rpool_pre_alloc_do);
+			schedule_work_on(i, &info.ws);
+			schedule();
 
-		wait_for_completion(&info.cmpl);
+			wait_for_completion(&info.cmpl);
+		} else {
+#ifdef CAS_RPOOL_PREALLOC_OFFLINE_CPUS
+			info.error = _cas_rpool_pre_alloc(&info, i);
+#else
+			continue;
+#endif
+		}
 		if (info.error) {
 			cpus_read_unlock();
 			goto error;
