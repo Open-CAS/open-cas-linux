@@ -122,6 +122,7 @@ class PromotionPolicy(Enum):
 class PrefetchPolicy(IntFlag):
     none = 0
     readahead = 1
+    region = 2
     DEFAULT = none
 
     @classmethod

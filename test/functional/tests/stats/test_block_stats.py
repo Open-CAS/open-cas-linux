@@ -247,10 +247,10 @@ def get_expected_zero_stats(cache_mode: CacheMode, direction: OperationType):
 
     stat_list = [
         "Reads from cache",
-        "Prefetch core reads",
-        "Prefetch cache writes",
-        "Cleaner cache reads",
-        "Cleaner core writes",
+        "Prefetch reads from core",
+        "Prefetch writes to cache",
+        "Cleaner reads from cache",
+        "Cleaner writes to core",
     ]
     if direction == OperationType.write:
         stat_list.append("Reads from core")

@@ -88,7 +88,7 @@ stop_cache_errors = [
 
 get_stats_ioclass_id_not_configured = [r"IO class \d+ is not configured\."]
 
-get_stats_ioclass_id_out_of_range = [r"Invalid IO class id, must be in the range 0-33\."]
+get_stats_ioclass_id_out_of_range = [r"Invalid IO class id, must be in the range 0-34\."]
 
 remove_multilevel_core = [
     r"Error while removing core device \d+ from cache instance \d+",
@@ -240,17 +240,17 @@ illegal_io_class_invalid_id = [
 ]
 
 illegal_io_class_invalid_id_number = [
-    r"Invalid id, must be in the range 0-33\.\n"
+    r"Invalid id, must be in the range 0-34\.\n"
     r"Cannot parse configuration file - error in line 2 in column 1 \(IO class id\)\."
 ]
 
-illegal_io_class_prefetch_name = [
-    r"IO class 33 must have the default name 'prefetch'\n"
+illegal_io_class_prefetch_readahead_name = [
+    r"IO class 33 must have the default name 'prefetch-readahead'\n"
     r"Cannot parse configuration file - error in line 2 in column 2 \(IO class name\)\."
 ]
 
-illegal_io_class_reserved_prefetch_name = [
-    r"The name 'prefetch' is reserved for IO class 33\n"
+illegal_io_class_reserved_prefetch_readahead_name = [
+    r"The name 'prefetch-readahead' is reserved for IO class 33\n"
     r"Cannot parse configuration file - error in line 2 in column 2 \(IO class name\)\."
 ]
 

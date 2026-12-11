@@ -100,14 +100,14 @@ block_stats = [
     "Writes to exported object [%]",
     "Total to/from exported object [4KiB Blocks]",
     "Total to/from exported object [%]",
-    "Prefetch core reads: readahead [4KiB Blocks]",
-    "Prefetch core reads: readahead [%]",
-    "Prefetch cache writes: readahead [4KiB Blocks]",
-    "Prefetch cache writes: readahead [%]",
-    "Cleaner cache reads [4KiB Blocks]",
-    "Cleaner cache reads [%]",
-    "Cleaner core writes [4KiB Blocks]",
-    "Cleaner core writes [%]"
+    "Prefetch reads from core [4KiB Blocks]",
+    "Prefetch reads from core [%]",
+    "Prefetch writes to cache [4KiB Blocks]",
+    "Prefetch writes to cache [%]",
+    "Cleaner reads from cache [4KiB Blocks]",
+    "Cleaner reads from cache [%]",
+    "Cleaner writes to core [4KiB Blocks]",
+    "Cleaner writes to core [%]"
 ]
 
 error_stats = [

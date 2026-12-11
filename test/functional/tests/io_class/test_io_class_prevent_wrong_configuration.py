@@ -48,13 +48,15 @@ illegal_io_class_configurations = {
     # 4 parameters (no cache mode) and 6 parameters
     "1,1,1,1": cli_messages.illegal_io_class_config_L2,
     "1,1,1,1,default,1": cli_messages.illegal_io_class_config_L2,
-    # Try to configure IO class ID as: string, negative value or 34
+    # Try to configure IO class ID as: string, negative value or 35
     "IllegalInput,Superblock,22,1,default": cli_messages.illegal_io_class_invalid_id,
     "-2,Superblock,22,1,default": cli_messages.illegal_io_class_invalid_id_number,
-    "34,Superblock,22,1,default": cli_messages.illegal_io_class_invalid_id_number,
-    # Try to rename the reserved prefetch IO class or use its name for another IO class
-    "33,Superblock,22,1,default": cli_messages.illegal_io_class_prefetch_name,
-    "1,prefetch,22,1,default": cli_messages.illegal_io_class_reserved_prefetch_name,
+    "35,Superblock,22,1,default": cli_messages.illegal_io_class_invalid_id_number,
+    # Try to rename a reserved IO class or use its name for another IO class
+    "33,Superblock,22,1,default": cli_messages.illegal_io_class_prefetch_readahead_name,
+    "1,prefetch-readahead,22,1,default": (
+        cli_messages.illegal_io_class_reserved_prefetch_readahead_name
+    ),
     # Try to use semicolon, dots or new line as csv delimiters
     "1;1;1;1;default": cli_messages.illegal_io_class_config_L2,
     "1.1.1.1.default": cli_messages.illegal_io_class_config_L2,
