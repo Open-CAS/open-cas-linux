@@ -224,6 +224,21 @@ def get_prefetch_parameters_readahead(cache_id: int):
     return readahead_params
 
 
+def get_prefetch_parameters_region(cache_id: int):
+    casadm_output = casadm.get_param_prefetch_region(
+        cache_id, casadm.OutputFormat.csv
+    ).stdout.splitlines()
+    region_params = PrefetchParametersRegion()
+    for line in casadm_output:
+        if "Region size" in line:
+            region_params.region_size = Size(int(line.split(",")[1]), Unit.KibiByte)
+        if "Region count" in line:
+            region_params.region_count = int(line.split(",")[1])
+        if "Maximum IO size" in line:
+            region_params.max_io_size = Size(int(line.split(",")[1]), Unit.KibiByte)
+    return region_params
+
+
 def get_seq_cut_off_parameters(cache_id: int, core_id: int):
     casadm_output = casadm.get_param_cutoff(
         cache_id, core_id, casadm.OutputFormat.csv
