@@ -9,6 +9,7 @@
 #include <linux/slab.h>
 #include <linux/blkdev.h>
 #include <linux/fs.h>
+#include <linux/fs_struct.h>
 #include <linux/delay.h>
 #include <linux/blkpg.h>
 #include <linux/uaccess.h>
@@ -28,7 +29,15 @@ struct cas_disk_global {
 static inline cas_bdev_handle_t open_bdev_exclusive(const char *path,
 		CAS_BLK_MODE mode, void *holder)
 {
-	return cas_bdev_open_by_path(path, mode | CAS_BLK_MODE_EXCL, holder);
+	cas_bdev_handle_t handle;
+
+	/* May be called from a kernel thread */
+	cas_scoped_with_init_fs() {
+		handle = cas_bdev_open_by_path(path, mode | CAS_BLK_MODE_EXCL,
+				holder);
+	}
+
+	return handle;
 }
 
 static inline void close_bdev_exclusive(cas_bdev_handle_t handle,
