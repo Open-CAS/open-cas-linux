@@ -18,7 +18,12 @@ from api.cas.cli_messages import (
     get_stats_ioclass_id_not_configured,
     get_stats_ioclass_id_out_of_range
 )
-from api.cas.statistics import RequestStats, BlockStats, get_stats_dict
+from api.cas.statistics import (
+    RequestStats,
+    BlockStats,
+    PrefetchStats,
+    get_stats_dict
+)
 from connection.utils.output import CmdException
 from core.test_run import TestRun
 from storage_devices.disk import DiskType, DiskTypeSet, DiskTypeLowerThan
@@ -115,6 +120,87 @@ block_stats = [
     "Cleaner writes to core [%]"
 ]
 
+prefetch_stats = [
+    "readahead: reads from core [4KiB Blocks]",
+    "readahead: reads from core [%]",
+    "readahead: writes to cache [4KiB Blocks]",
+    "readahead: writes to cache [%]",
+    "readahead: claimed by cache read (used) [4KiB Blocks]",
+    "readahead: claimed by cache read (used) [%]",
+    "readahead: claimed by pass-through [4KiB Blocks]",
+    "readahead: claimed by pass-through [%]",
+    "readahead: claimed by partial miss [4KiB Blocks]",
+    "readahead: claimed by partial miss [%]",
+    "readahead: claimed by write [4KiB Blocks]",
+    "readahead: claimed by write [%]",
+    "readahead: claimed before data landed [4KiB Blocks]",
+    "readahead: claimed before data landed [%]",
+    "readahead: evicted unclaimed [4KiB Blocks]",
+    "readahead: evicted unclaimed [%]",
+    "readahead: outstanding [4KiB Blocks]",
+    "readahead: outstanding [%]",
+    "readahead: demand blocks displaced [4KiB Blocks]",
+    "readahead: demand blocks displaced [%]",
+    "readahead: used coverage [4KiB Blocks]",
+    "readahead: used coverage [%]",
+    "readahead: predicted coverage [4KiB Blocks]",
+    "readahead: predicted coverage [%]",
+    "readahead: read amplification [4KiB Blocks]",
+    "readahead: read amplification [%]",
+    "region: reads from core [4KiB Blocks]",
+    "region: reads from core [%]",
+    "region: writes to cache [4KiB Blocks]",
+    "region: writes to cache [%]",
+    "region: claimed by cache read (used) [4KiB Blocks]",
+    "region: claimed by cache read (used) [%]",
+    "region: claimed by pass-through [4KiB Blocks]",
+    "region: claimed by pass-through [%]",
+    "region: claimed by partial miss [4KiB Blocks]",
+    "region: claimed by partial miss [%]",
+    "region: claimed by write [4KiB Blocks]",
+    "region: claimed by write [%]",
+    "region: claimed before data landed [4KiB Blocks]",
+    "region: claimed before data landed [%]",
+    "region: evicted unclaimed [4KiB Blocks]",
+    "region: evicted unclaimed [%]",
+    "region: outstanding [4KiB Blocks]",
+    "region: outstanding [%]",
+    "region: demand blocks displaced [4KiB Blocks]",
+    "region: demand blocks displaced [%]",
+    "region: used coverage [4KiB Blocks]",
+    "region: used coverage [%]",
+    "region: predicted coverage [4KiB Blocks]",
+    "region: predicted coverage [%]",
+    "region: read amplification [4KiB Blocks]",
+    "region: read amplification [%]",
+    "total: reads from core [4KiB Blocks]",
+    "total: reads from core [%]",
+    "total: writes to cache [4KiB Blocks]",
+    "total: writes to cache [%]",
+    "total: claimed by cache read (used) [4KiB Blocks]",
+    "total: claimed by cache read (used) [%]",
+    "total: claimed by pass-through [4KiB Blocks]",
+    "total: claimed by pass-through [%]",
+    "total: claimed by partial miss [4KiB Blocks]",
+    "total: claimed by partial miss [%]",
+    "total: claimed by write [4KiB Blocks]",
+    "total: claimed by write [%]",
+    "total: claimed before data landed [4KiB Blocks]",
+    "total: claimed before data landed [%]",
+    "total: evicted unclaimed [4KiB Blocks]",
+    "total: evicted unclaimed [%]",
+    "total: outstanding [4KiB Blocks]",
+    "total: outstanding [%]",
+    "total: demand blocks displaced [4KiB Blocks]",
+    "total: demand blocks displaced [%]",
+    "total: used coverage [4KiB Blocks]",
+    "total: used coverage [%]",
+    "total: predicted coverage [4KiB Blocks]",
+    "total: predicted coverage [%]",
+    "total: read amplification [4KiB Blocks]",
+    "total: read amplification [%]",
+]
+
 @pytest.mark.require_disk("cache", DiskTypeSet([DiskType.optane, DiskType.nand]))
 @pytest.mark.require_disk("core", DiskTypeLowerThan("cache"))
 @pytest.mark.parametrize("random_cls", [random.choice(list(CacheLineSize))])
@@ -198,8 +284,15 @@ def test_ioclass_stats_sum(random_cls):
     with TestRun.step("Test prepare"):
         caches, cores = prepare(random_cls)
         cache, core = caches[0], cores[0]
-        # Include mandatory io class 0
-        ioclass_id_list = [0] + list(range(min_ioclass_id, max_ioclass_id))
+        # Include mandatory io classes: 0 and the prefetch ones
+        ioclass_id_list = (
+            [
+                0,
+                ioclass_config.PREFETCH_READAHEAD_IO_CLASS_ID,
+                ioclass_config.PREFETCH_REGION_IO_CLASS_ID,
+            ]
+            + list(range(min_ioclass_id, max_ioclass_id))
+        )
 
     with TestRun.step("Prepare IO class config file"):
         ioclass_list = []
@@ -239,19 +332,31 @@ def test_ioclass_stats_sum(random_cls):
         dirty = Size.zero()
         request_stats = RequestStats.zero()
         block_stats = BlockStats.zero()
+        prefetch_stats = PrefetchStats.zero()
         for ioclass_id in ioclass_id_list:
             ioclass_stats = cache.get_io_class_statistics(
-                stat_filter=[StatsFilter.usage, StatsFilter.req, StatsFilter.blk],
+                stat_filter=[
+                    StatsFilter.usage,
+                    StatsFilter.req,
+                    StatsFilter.blk,
+                    StatsFilter.pf,
+                ],
                 io_class_id=ioclass_id,
             )
             occupancy += ioclass_stats.usage_stats.occupancy
             dirty += ioclass_stats.usage_stats.dirty
             request_stats += ioclass_stats.request_stats
             block_stats += ioclass_stats.block_stats
+            prefetch_stats += ioclass_stats.prefetch_stats
 
     with TestRun.step("Check if per class cache IO class statistics sum up to cache statistics"):
         cache_stats = cache.get_statistics(
-            stat_filter=[StatsFilter.usage, StatsFilter.req, StatsFilter.blk]
+            stat_filter=[
+                StatsFilter.usage,
+                StatsFilter.req,
+                StatsFilter.blk,
+                StatsFilter.pf,
+            ]
         )
         if occupancy != cache_stats.usage_stats.occupancy:
             TestRun.LOGGER.error("Occupancy diverged for cache!")
@@ -261,10 +366,17 @@ def test_ioclass_stats_sum(random_cls):
             TestRun.LOGGER.error("Request statistics diverged for cache!\n")
         if block_stats != cache_stats.block_stats:
             TestRun.LOGGER.error("Block statistics diverged for cache!\n")
+        if prefetch_stats != cache_stats.prefetch_stats:
+            TestRun.LOGGER.error("Prefetch statistics diverged for cache!\n")
 
     with TestRun.step("Check if per class core IO class statistics sum up to core statistics"):
         core_stats = core.get_statistics(
-            stat_filter=[StatsFilter.usage, StatsFilter.req, StatsFilter.blk]
+            stat_filter=[
+                StatsFilter.usage,
+                StatsFilter.req,
+                StatsFilter.blk,
+                StatsFilter.pf,
+            ]
         )
         if occupancy != core_stats.usage_stats.occupancy:
             TestRun.LOGGER.error("Occupancy diverged for core!")
@@ -274,6 +386,8 @@ def test_ioclass_stats_sum(random_cls):
             TestRun.LOGGER.error("Request statistics diverged for core!\n")
         if block_stats != core_stats.block_stats:
             TestRun.LOGGER.error("Block statistics diverged for core!\n")
+        if prefetch_stats != core_stats.prefetch_stats:
+            TestRun.LOGGER.error("Prefetch statistics diverged for core!\n")
 
     with TestRun.step("Test cleanup"):
         for f in files_list:
@@ -284,7 +398,8 @@ def test_ioclass_stats_sum(random_cls):
 @pytest.mark.require_disk("core", DiskTypeLowerThan("cache"))
 @pytest.mark.parametrize(
         "stat_filter",
-        [StatsFilter.usage, StatsFilter.conf, StatsFilter.req, StatsFilter.blk])
+        [StatsFilter.usage, StatsFilter.conf, StatsFilter.req, StatsFilter.blk,
+         StatsFilter.pf])
 @pytest.mark.parametrize("random_cls", [random.choice(list(CacheLineSize))])
 def test_ioclass_stats_sections_cache(stat_filter, random_cls):
     """
@@ -326,7 +441,7 @@ def test_ioclass_stats_sections_cache(stat_filter, random_cls):
 @pytest.mark.require_disk("cache", DiskTypeSet([DiskType.optane, DiskType.nand]))
 @pytest.mark.require_disk("core", DiskTypeLowerThan("cache"))
 @pytest.mark.parametrize("stat_filter", [StatsFilter.req, StatsFilter.usage, StatsFilter.conf,
-                                         StatsFilter.blk])
+                                         StatsFilter.blk, StatsFilter.pf])
 @pytest.mark.parametrize("random_cls", [random.choice(list(CacheLineSize))])
 def test_ioclass_stats_sections_core(stat_filter, random_cls):
     """
@@ -376,6 +491,8 @@ def get_checked_statistics(stat_filter: StatsFilter):
         return request_stats
     if stat_filter == StatsFilter.blk:
         return block_stats
+    if stat_filter == StatsFilter.pf:
+        return prefetch_stats
 
 
 def validate_statistics(statistics: dict, stat_filter: StatsFilter):

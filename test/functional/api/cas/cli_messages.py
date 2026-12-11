@@ -244,6 +244,16 @@ illegal_io_class_invalid_id_number = [
     r"Cannot parse configuration file - error in line 2 in column 1 \(IO class id\)\."
 ]
 
+illegal_io_class_unclassified_name = [
+    r"IO class 0 must have the default name 'unclassified'\n"
+    r"Cannot parse configuration file - error in line 2 in column 2 \(IO class name\)\."
+]
+
+illegal_io_class_reserved_unclassified_name = [
+    r"The name 'unclassified' is reserved for IO class 0\n"
+    r"Cannot parse configuration file - error in line 2 in column 2 \(IO class name\)\."
+]
+
 illegal_io_class_prefetch_readahead_name = [
     r"IO class 33 must have the default name 'prefetch-readahead'\n"
     r"Cannot parse configuration file - error in line 2 in column 2 \(IO class name\)\."
@@ -251,6 +261,16 @@ illegal_io_class_prefetch_readahead_name = [
 
 illegal_io_class_reserved_prefetch_readahead_name = [
     r"The name 'prefetch-readahead' is reserved for IO class 33\n"
+    r"Cannot parse configuration file - error in line 2 in column 2 \(IO class name\)\."
+]
+
+illegal_io_class_prefetch_region_name = [
+    r"IO class 34 must have the default name 'prefetch-region'\n"
+    r"Cannot parse configuration file - error in line 2 in column 2 \(IO class name\)\."
+]
+
+illegal_io_class_reserved_prefetch_region_name = [
+    r"The name 'prefetch-region' is reserved for IO class 34\n"
     r"Cannot parse configuration file - error in line 2 in column 2 \(IO class name\)\."
 ]
 

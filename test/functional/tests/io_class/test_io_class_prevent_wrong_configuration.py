@@ -53,9 +53,15 @@ illegal_io_class_configurations = {
     "-2,Superblock,22,1,default": cli_messages.illegal_io_class_invalid_id_number,
     "35,Superblock,22,1,default": cli_messages.illegal_io_class_invalid_id_number,
     # Try to rename a reserved IO class or use its name for another IO class
+    "0,Superblock,22,1,default": cli_messages.illegal_io_class_unclassified_name,
+    "1,unclassified,22,1,default": cli_messages.illegal_io_class_reserved_unclassified_name,
     "33,Superblock,22,1,default": cli_messages.illegal_io_class_prefetch_readahead_name,
     "1,prefetch-readahead,22,1,default": (
         cli_messages.illegal_io_class_reserved_prefetch_readahead_name
+    ),
+    "34,Superblock,22,1,default": cli_messages.illegal_io_class_prefetch_region_name,
+    "1,prefetch-region,22,1,default": (
+        cli_messages.illegal_io_class_reserved_prefetch_region_name
     ),
     # Try to use semicolon, dots or new line as csv delimiters
     "1;1;1;1;default": cli_messages.illegal_io_class_config_L2,
