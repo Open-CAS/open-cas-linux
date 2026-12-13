@@ -42,10 +42,11 @@ def test_max_io_greater_in_core(cache_mode, cache_line_size):
         cache_disk.create_partitions([Size(1, Unit.GibiByte)])
         cache_dev = cache_disk.partitions[0]
 
-    with TestRun.step("Set 'max_sectors_kb' for core device"):
+    with TestRun.step("Set 'max_sectors_kb' for core and cache devices"):
         max_hw_io_size = core_scsi_debug_disk.get_max_hw_io_size()
         new_max_io_size = min(max_hw_io_size, Size(4, Unit.MebiByte))
         core_scsi_debug_disk.set_max_io_size(new_max_io_size)
+        cache_disk.set_max_io_size(new_max_io_size / 2)
 
     with TestRun.step("Check if max_sectors_kb for cache device is less than core's"):
         core_max_io = core_scsi_debug_disk.get_max_io_size()

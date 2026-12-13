@@ -229,6 +229,7 @@ def base_prepare(item):
                     f"Serial for {disk.path} doesn't match the one from the config."
                     f"Serial from config {disk.serial_number}, actual serial {disk_serial}"
                 )
+            disk.set_sysfs_property("max_sectors_kb", 0)
             disk.remove_partitions()
             disk.unmount()
             Mdadm.zero_superblock(posixpath.join("/dev", disk.get_device_id()))
@@ -298,6 +299,9 @@ def pytest_runtest_teardown():
                 DeviceMapper.remove_all()
                 RamDisk.remove_all()
                 ScsiDebug.unload()
+
+                for disk in TestRun.disks.values():
+                    disk.set_sysfs_property("max_sectors_kb", 0)
 
                 if check_if_directory_exists(path=TestRun.TEST_RUN_DATA_PATH):
                     remove(
