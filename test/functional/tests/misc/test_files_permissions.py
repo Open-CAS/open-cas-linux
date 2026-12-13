@@ -59,6 +59,8 @@ repo_files_perms_exceptions = {
     "test/smoke_test/write_back/02": 755,
     "tools/cas_version_gen.sh": 755,
     "tools/pckgen.sh": 755,
+    "tools/pckgen.d/deb/debian/CAS_NAME.postrm": 755,
+    "tools/pckgen.d/deb/debian/CAS_NAME.prerm": 755,
     "tools/pckgen.d/deb/debian/rules": 755,
     "tools/version2sha.sh": 755,
     "utils/casctl": 755,
