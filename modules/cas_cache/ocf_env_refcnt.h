@@ -1,6 +1,7 @@
 /*
  * Copyright(c) 2019-2021 Intel Corporation
  * Copyright(c) 2023-2025 Huawei Technologies Co., Ltd.
+ * Copyright(c) 2026 Unvertical
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
@@ -16,7 +17,8 @@ struct env_refcnt_pcpu {
 	bool freeze;
 };
 
-typedef void (*env_refcnt_do_on_cpu_cb_t)(void *priv);
+typedef void (*env_refcnt_do_on_cpu_cb_t)(struct env_refcnt_pcpu *pcpu,
+		void *priv);
 
 struct notify_cpu_work {
 	struct work_struct work;

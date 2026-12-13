@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
+#include <linux/cpu.h>
 #include "ocf_env_refcnt.h"
 #include "ocf/ocf_err.h"
 #include "ocf_env.h"
@@ -17,7 +18,7 @@ static void _env_refcnt_do_on_cpus_cb(struct work_struct *work)
 	struct notify_cpu_work *ctx =
 			container_of(work, struct notify_cpu_work, work);
 
-	ctx->cb(ctx->priv);
+	ctx->cb(this_cpu_ptr(ctx->rc->pcpu), ctx->priv);
 
 	env_atomic_dec(&ctx->rc->notify.to_notify);
 	wake_up(&ctx->rc->notify.notify_wait_queue);
@@ -31,7 +32,14 @@ static void _env_refcnt_do_on_cpus(struct env_refcnt *rc,
 
 	ENV_BUG_ON(env_atomic_read(&rc->notify.to_notify));
 
-	for_each_online_cpu(cpu_no) {
+	cpus_read_lock();
+
+	for_each_possible_cpu(cpu_no) {
+		if (!cpu_online(cpu_no)) {
+			cb(per_cpu_ptr(rc->pcpu, cpu_no), priv);
+			continue;
+		}
+
 		work = rc->notify.notify_work_items[cpu_no];
 
 		env_atomic_inc(&rc->notify.to_notify);
@@ -45,13 +53,12 @@ static void _env_refcnt_do_on_cpus(struct env_refcnt *rc,
 
 	wait_event(rc->notify.notify_wait_queue,
 			!env_atomic_read(&rc->notify.to_notify));
+
+	cpus_read_unlock();
 }
 
-static void _env_refcnt_init_pcpu(void *ctx)
+static void _env_refcnt_init_pcpu(struct env_refcnt_pcpu *pcpu, void *ctx)
 {
-	struct env_refcnt *rc = ctx;
-	struct env_refcnt_pcpu *pcpu = this_cpu_ptr(rc->pcpu);
-
 	pcpu->freeze = false;
 	env_atomic64_set(&pcpu->counter, 0);
 }
@@ -78,13 +85,13 @@ int env_refcnt_init(struct env_refcnt *rc, const char *name, size_t name_len)
 	}
 
 	rc->notify.notify_work_items = env_vzalloc(
-		sizeof(*rc->notify.notify_work_items) * num_online_cpus());
+		sizeof(*rc->notify.notify_work_items) * nr_cpu_ids);
 	if (!rc->notify.notify_work_items) {
 		result =  -OCF_ERR_NO_MEM;
 		goto cleanup_wq;
 	}
 
-	for_each_online_cpu(cpu_no) {
+	for_each_possible_cpu(cpu_no) {
 		rc->notify.notify_work_items[cpu_no] = env_vmalloc(
 				sizeof(*rc->notify.notify_work_items[cpu_no]));
 		if (!rc->notify.notify_work_items[cpu_no]) {
@@ -97,7 +104,7 @@ int env_refcnt_init(struct env_refcnt *rc, const char *name, size_t name_len)
 	if (result)
 		goto cleanup_work;
 
-	_env_refcnt_do_on_cpus(rc, _env_refcnt_init_pcpu, rc);
+	_env_refcnt_do_on_cpus(rc, _env_refcnt_init_pcpu, NULL);
 
 	rc->callback.pfn = NULL;
 	rc->callback.priv = NULL;
@@ -105,7 +112,7 @@ int env_refcnt_init(struct env_refcnt *rc, const char *name, size_t name_len)
 	return 0;
 
 cleanup_work:
-	for_each_online_cpu(cpu_no) {
+	for_each_possible_cpu(cpu_no) {
 		if (rc->notify.notify_work_items[cpu_no]) {
 			env_vfree(rc->notify.notify_work_items[cpu_no]);
 			rc->notify.notify_work_items[cpu_no] = NULL;
@@ -134,7 +141,7 @@ void env_refcnt_deinit(struct env_refcnt *rc)
 	destroy_workqueue(rc->notify.notify_work_queue);
 	rc->notify.notify_work_queue = NULL;
 
-	for_each_online_cpu(cpu_no) {
+	for_each_possible_cpu(cpu_no) {
 		if (rc->notify.notify_work_items[cpu_no]) {
 			env_vfree(rc->notify.notify_work_items[cpu_no]);
 			rc->notify.notify_work_items[cpu_no] = NULL;
@@ -205,14 +212,12 @@ bool env_refcnt_inc(struct env_refcnt  *rc)
 }
 
 struct env_refcnt_freeze_ctx {
-	struct env_refcnt *rc;
 	env_atomic64 sum;
 };
 
-static void _env_refcnt_freeze_pcpu(void *_ctx)
+static void _env_refcnt_freeze_pcpu(struct env_refcnt_pcpu *pcpu, void *_ctx)
 {
 	struct env_refcnt_freeze_ctx *ctx = _ctx;
-	struct env_refcnt_pcpu *pcpu = this_cpu_ptr(ctx->rc->pcpu);
 
 	pcpu->freeze = true;
 	env_atomic64_add(env_atomic64_read(&pcpu->counter), &ctx->sum);
@@ -225,7 +230,6 @@ void env_refcnt_freeze(struct env_refcnt *rc)
 	bool callback;
 	unsigned long flags;
 
-	ctx.rc = rc;
 	env_atomic64_set(&ctx.sum, 0);
 
 	/* initiate freeze */
@@ -283,11 +287,8 @@ void env_refcnt_register_zero_cb(struct env_refcnt *rc, env_refcnt_cb_t cb,
 		_env_refcnt_call_freeze_cb(rc);
 }
 
-static void _env_refcnt_unfreeze_pcpu(void *_ctx)
+static void _env_refcnt_unfreeze_pcpu(struct env_refcnt_pcpu *pcpu, void *_ctx)
 {
-	struct env_refcnt_freeze_ctx *ctx = _ctx;
-	struct env_refcnt_pcpu *pcpu = this_cpu_ptr(ctx->rc->pcpu);
-
 	ENV_BUG_ON(!pcpu->freeze);
 
 	env_atomic64_set(&pcpu->counter, 0);
@@ -296,7 +297,6 @@ static void _env_refcnt_unfreeze_pcpu(void *_ctx)
 
 void env_refcnt_unfreeze(struct env_refcnt *rc)
 {
-	struct env_refcnt_freeze_ctx ctx;
 	int freeze_cnt;
 	unsigned long flags;
 
@@ -314,8 +314,7 @@ void env_refcnt_unfreeze(struct env_refcnt *rc)
 	smp_wmb();
 
 	/* notify CPUs about unfreeze */
-	ctx.rc = rc;
-	_env_refcnt_do_on_cpus(rc, _env_refcnt_unfreeze_pcpu, &ctx);
+	_env_refcnt_do_on_cpus(rc, _env_refcnt_unfreeze_pcpu, NULL);
 }
 
 bool env_refcnt_frozen(struct env_refcnt *rc)

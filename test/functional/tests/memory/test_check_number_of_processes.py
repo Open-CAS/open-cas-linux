@@ -1,6 +1,7 @@
 #
 # Copyright(c) 2020-2022 Intel Corporation
 # Copyright(c) 2024-2025 Huawei Technologies Co., Ltd.
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
@@ -9,8 +10,7 @@ import pytest
 from api.cas import casadm
 from core.test_run import TestRun
 from storage_devices.disk import DiskType, DiskTypeSet, DiskTypeLowerThan
-from test_tools.os_tools import (get_number_of_processors_from_cpuinfo,
-                                 get_number_of_processes)
+from test_tools.os_tools import get_number_of_processes
 from type_def.size import Size, Unit
 
 cleaning_threads_expected = 1
@@ -43,10 +43,16 @@ def test_check_number_of_processes():
         cache.add_core(core_dev)
 
     with TestRun.step("Check number of IO threads."):
-        number_of_processors = get_number_of_processors_from_cpuinfo()
+        possible = TestRun.executor.run_expect_success(
+            "cat /sys/devices/system/cpu/possible"
+        ).stdout
+        number_of_possible_cpus = sum(
+            int(last or first) - int(first) + 1
+            for first, _, last in (r.partition("-") for r in possible.strip().split(","))
+        )
         io_threads_actual = get_number_of_processes("cas_io")
 
-        validate_threads_number("IO threads", io_threads_actual, number_of_processors)
+        validate_threads_number("IO threads", io_threads_actual, number_of_possible_cpus)
 
     with TestRun.step("Check number of cleaning threads."):
         cleaning_threads_actual = get_number_of_processes("cas_cl")

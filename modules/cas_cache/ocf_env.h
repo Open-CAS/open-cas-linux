@@ -714,7 +714,7 @@ static inline void env_put_execution_context(unsigned ctx)
 
 static inline unsigned env_get_execution_context_count(void)
 {
-	return num_online_cpus();
+	return nr_cpu_ids;
 }
 
 #endif /* __OCF_ENV_H__ */

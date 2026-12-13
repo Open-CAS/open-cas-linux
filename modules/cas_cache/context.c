@@ -59,7 +59,7 @@ static void *_cas_alloc_page_rpool(void *allocator_ctx, int cpu)
 {
 	struct page *page;
 
-	page = alloc_page(GFP_NOIO | __GFP_NORETRY);
+	page = alloc_pages_node(cpu_to_node(cpu), GFP_NOIO | __GFP_NORETRY, 0);
 	if (!page)
 		return NULL;
 
@@ -79,6 +79,18 @@ static int _cas_page_get_cpu(struct page *page)
 	return page->private;
 }
 
+static void _cas_free_data_page(struct page *page)
+{
+	if (_cas_page_test_priv(page) && !cas_rpool_try_put(
+			cas_bvec_pages_rpool, page_address(page),
+			_cas_page_get_cpu(page)))
+		return;
+
+	/* Page did not return to the rpool, so stop tracking it explicitly */
+	kmemleak_free(page_address(page));
+	__free_page(page);
+}
+
 /* *** CONTEXT DATA OPERATIONS *** */
 
 /*
@@ -89,7 +101,6 @@ static ctx_data_t *__cas_ctx_data_alloc(uint32_t pages)
 	struct blk_data *data;
 	uint32_t i;
 	void *page_addr = NULL;
-	struct page *page = NULL;
 	int cpu;
 
 	data = env_mpool_new(cas_bvec_pool, pages);
@@ -124,18 +135,10 @@ static ctx_data_t *__cas_ctx_data_alloc(uint32_t pages)
 
 	/* One of allocations failed */
 	if (i != pages) {
-		for (pages = 0; pages < i; pages++) {
-			page = data->vec[i].bv_page;
+		while (i--)
+			_cas_free_data_page(data->vec[i].bv_page);
 
-			if (page && !(_cas_page_test_priv(page) &&
-					!cas_rpool_try_put(cas_bvec_pages_rpool,
-					page_address(page),
-					_cas_page_get_cpu(page)))) {
-				__free_page(page);
-			}
-		}
-
-		env_mpool_del(cas_bvec_pool, data, pages);
+		env_mpool_del(cas_bvec_pool, data, data->size);
 		data = NULL;
 	} else {
 		/* Initialize iterator */
@@ -156,24 +159,13 @@ ctx_data_t *cas_ctx_data_alloc(uint32_t pages)
 void cas_ctx_data_free(ctx_data_t *ctx_data)
 {
 	uint32_t i;
-	struct page *page = NULL;
 	struct blk_data *data = ctx_data;
 
 	if (!data)
 		return;
 
-	for (i = 0; i < data->size; i++) {
-		page = data->vec[i].bv_page;
-
-		if (!(_cas_page_test_priv(page) && !cas_rpool_try_put(
-				cas_bvec_pages_rpool,
-				page_address(page),
-				_cas_page_get_cpu(page)))) {
-			__free_page(page);
-			/* It wasn't a page from rpool thus need to stop tracking it explicitly */
-			kmemleak_free(page_address(page));
-		}
-	}
+	for (i = 0; i < data->size; i++)
+		_cas_free_data_page(data->vec[i].bv_page);
 
 	env_mpool_del(cas_bvec_pool, data, data->size);
 }

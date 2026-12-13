@@ -2191,24 +2191,21 @@ const struct ocf_queue_ops queue_ops = {
 
 static int _cache_mngt_start_queues(ocf_cache_t cache)
 {
-	uint32_t cpus_no = num_online_cpus();
 	struct cache_priv *cache_priv;
-	int result, i;
+	int result, cpu;
 
 	cache_priv = ocf_cache_get_priv(cache);
 
-	for (i = 0; i < cpus_no; i++) {
-		result = ocf_queue_create(cache, &cache_priv->io_queues[i],
+	for_each_possible_cpu(cpu) {
+		result = ocf_queue_create(cache, &cache_priv->io_queues[cpu],
 				&queue_ops);
 		if (result)
 			goto err;
 
 		result = cas_create_queue_thread(cache,
-				cache_priv->io_queues[i], i);
-		if (result) {
-			ocf_queue_put(cache_priv->io_queues[i]);
+				cache_priv->io_queues[cpu], cpu);
+		if (result)
 			goto err;
-		}
 	}
 
 	result = ocf_queue_create_mngt(cache, &cache_priv->mngt_queue,
@@ -2226,8 +2223,12 @@ static int _cache_mngt_start_queues(ocf_cache_t cache)
 
 	return 0;
 err:
-	while (--i >= 0)
-		ocf_queue_put(cache_priv->io_queues[i]);
+	for_each_possible_cpu(cpu) {
+		if (cache_priv->io_queues[cpu]) {
+			ocf_queue_put(cache_priv->io_queues[cpu]);
+			cache_priv->io_queues[cpu] = NULL;
+		}
+	}
 
 	return result;
 }
@@ -2323,10 +2324,9 @@ static void _cache_mngt_start_complete(ocf_cache_t cache, void *priv, int error)
 static int _cache_mngt_cache_priv_init(ocf_cache_t cache)
 {
 	struct cache_priv *cache_priv;
-	uint32_t cpus_no = num_possible_cpus();
 
 	cache_priv = vzalloc(sizeof(*cache_priv) +
-			cpus_no * sizeof(*cache_priv->io_queues));
+			nr_cpu_ids * sizeof(*cache_priv->io_queues));
 	if (!cache_priv)
 		return -ENOMEM;
 
