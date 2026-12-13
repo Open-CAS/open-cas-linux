@@ -49,7 +49,7 @@ def test_change_cleaning_policy_during_io_raw():
         cache = casadm.start_cache(cache_dev.partitions[0], CacheMode.WB, force=True)
 
     with TestRun.step("Add core to the cache"):
-        core = cache.add_core(core_dev)
+        core = cache.add_core(core_dev.partitions[0])
 
     with TestRun.step("Run I/O in background"):
         fio = (
@@ -96,7 +96,7 @@ def test_change_cleaning_policy_during_io_fs(filesystem):
         core_dev = TestRun.disks["core"]
 
         cache_dev.create_partitions([Size(500, Unit.MebiByte)])
-        core_dev.create_partitions([Size(1, Unit.GibiByte)])
+        core_dev.create_partitions([Size(2, Unit.GibiByte)])
 
     with TestRun.step("Disable udev"):
         Udev.disable()
@@ -105,10 +105,10 @@ def test_change_cleaning_policy_during_io_fs(filesystem):
         cache = casadm.start_cache(cache_dev.partitions[0], CacheMode.WB, force=True)
 
     with TestRun.step("Create filesystem on core device"):
-        core_dev.create_filesystem(filesystem)
+        core_dev.partitions[0].create_filesystem(filesystem)
 
     with TestRun.step("Add core to the cache"):
-        core = cache.add_core(core_dev)
+        core = cache.add_core(core_dev.partitions[0])
 
     with TestRun.step("Mount exported object"):
         core.mount(mount_point=mount_point)
@@ -117,7 +117,7 @@ def test_change_cleaning_policy_during_io_fs(filesystem):
         fio = (
             Fio()
             .create_command()
-            .size(core.size)
+            .size(core.size / 2)
             .target(posixpath.join(mount_point, "test_file"))
             .read_write(ReadWrite.randrw)
             .io_engine(IoEngine.sync)
