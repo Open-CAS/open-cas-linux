@@ -20,26 +20,52 @@ struct env_mpool *cas_bvec_pool;
 struct cas_reserve_pool *cas_bvec_pages_rpool;
 
 #define CAS_ALLOC_PAGE_LIMIT 1024
-#define PG_cas PG_private
 
 #define CAS_LOG_RATELIMIT HZ * 5
 /* High burst limit to ensure cache init logs are printed properly */
 #define CAS_LOG_BURST_LIMIT 50
 
-static inline void _cas_page_set_priv(struct page *page)
+#define CAS_PAGE_PRIV_CPU_BITS 16
+
+/* Content of page->private of the data pages */
+union cas_page_priv {
+	struct {
+		unsigned int from_rpool : 1;
+		unsigned int cpu : CAS_PAGE_PRIV_CPU_BITS;
+	};
+	unsigned long raw;
+};
+
+static inline void _cas_page_set_rpool(struct page *page, int cpu)
 {
-	cas_page_flag_set(PG_cas, page);
+	union cas_page_priv priv = { .raw = 0 };
+
+	BUILD_BUG_ON(sizeof(priv) != sizeof(page->private));
+	BUILD_BUG_ON(CONFIG_NR_CPUS > (1ULL << CAS_PAGE_PRIV_CPU_BITS));
+
+	priv.from_rpool = 1;
+	priv.cpu = cpu;
+
+	set_page_private(page, priv.raw);
 }
 
 static inline void _cas_page_clear_priv(struct page *page)
 {
-	cas_page_flag_clear(PG_cas, page);
-	page->private = 0;
+	set_page_private(page, 0);
 }
 
-static inline int _cas_page_test_priv(struct page *page)
+static inline bool _cas_page_is_from_rpool(struct page *page)
 {
-	return cas_page_flag_test(PG_cas, page);
+	union cas_page_priv priv = { .raw = page_private(page) };
+
+	return priv.from_rpool;
+}
+
+static inline int _cas_page_get_cpu(struct page *page)
+{
+	union cas_page_priv priv = { .raw = page_private(page) };
+
+	return priv.cpu;
 }
 
 static void _cas_free_page_rpool(void *allocator_ctx, void *item)
@@ -50,11 +76,6 @@ static void _cas_free_page_rpool(void *allocator_ctx, void *item)
 	__free_page(page);
 }
 
-static void _cas_page_set_cpu(struct page *page, int cpu)
-{
-	page->private = cpu;
-}
-
 static void *_cas_alloc_page_rpool(void *allocator_ctx, int cpu)
 {
 	struct page *page;
@@ -63,25 +84,14 @@ static void *_cas_alloc_page_rpool(void *allocator_ctx, int cpu)
 	if (!page)
 		return NULL;
 
-	if (_cas_page_test_priv(page)) {
-		printk(KERN_WARNING "CAS private bit is set\n");
-		WARN(true, OCF_PREFIX_SHORT" CAS private bit is set\n");
-	}
-
-	_cas_page_set_priv(page);
-	_cas_page_set_cpu(page, cpu);
+	_cas_page_set_rpool(page, cpu);
 
 	return page_address(page);
 }
 
-static int _cas_page_get_cpu(struct page *page)
-{
-	return page->private;
-}
-
 static void _cas_free_data_page(struct page *page)
 {
-	if (_cas_page_test_priv(page) && !cas_rpool_try_put(
+	if (_cas_page_is_from_rpool(page) && !cas_rpool_try_put(
 			cas_bvec_pages_rpool, page_address(page),
 			_cas_page_get_cpu(page)))
 		return;
@@ -116,10 +126,11 @@ static ctx_data_t *__cas_ctx_data_alloc(uint32_t pages)
 		page_addr = cas_rpool_try_get(cas_bvec_pages_rpool, &cpu);
 		if (page_addr) {
 			data->vec[i].bv_page = virt_to_page(page_addr);
-			_cas_page_set_cpu(data->vec[i].bv_page, cpu);
+			_cas_page_set_rpool(data->vec[i].bv_page, cpu);
 		} else {
 			data->vec[i].bv_page = alloc_page(GFP_NOIO);
 			if (data->vec[i].bv_page) {
+				_cas_page_clear_priv(data->vec[i].bv_page);
 				/* Failed to get memory from rpool but backup allocation worked.
 				   Need to keep track of this page as well */
 				kmemleak_alloc(page_address(data->vec[i].bv_page), PAGE_SIZE, 1, GFP_NOIO);

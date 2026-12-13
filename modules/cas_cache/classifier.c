@@ -9,6 +9,7 @@
 #include "linux_kernel_version.h"
 #include "classifier.h"
 #include "classifier_defs.h"
+#include <linux/fs_struct.h>
 #include <linux/namei.h>
 
 /* Kernel log prefix */
@@ -339,7 +340,10 @@ static void _cas_cls_directory_resolve(struct cas_classifier *cls,
 	o_ino = ctx->i_ino;
 	o_sb = ctx->i_sb;
 
-	error = kern_path(ctx->pathname, LOOKUP_FOLLOW, &path);
+	/* Called from a workqueue */
+	cas_scoped_with_init_fs() {
+		error = kern_path(ctx->pathname, LOOKUP_FOLLOW, &path);
+	}
 	if (error) {
 		ctx->resolved = 0;
 		if (o_res) {
