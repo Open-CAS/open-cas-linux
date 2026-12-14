@@ -55,8 +55,8 @@ def test_stress_io_class_change_config_during_io_raw(keep_classification):
         cache = casadm.start_cache(cache_device, cache_mode=CacheMode.WB, force=True)
         cores = [cache.add_core(part) for part in core_device.partitions]
 
-    with TestRun.step("Create IO class configuration file for 33 IO classes with random allocation "
-                      "and priority value."):
+    with TestRun.step("Create IO class configuration file for every IO class with random "
+                      "allocation and priority value."):
         generate_and_load_random_io_class_config(cache)
 
     with TestRun.step("Run IO for all CAS devices."):
@@ -113,8 +113,8 @@ async def test_stress_io_class_change_config_during_io_fs(keep_classification):
         cache = casadm.start_cache(cache_device, cache_mode=CacheMode.WB, force=True)
         cores = [cache.add_core(part) for part in core_device.partitions]
 
-    with TestRun.step("Create IO class configuration file for 33 IO classes with random allocation "
-                      "and priority value."):
+    with TestRun.step("Create IO class configuration file for every IO class with random "
+                      "allocation and priority value."):
         generate_and_load_random_io_class_config(cache)
 
     with TestRun.step("Create different filesystem on each CAS device."):

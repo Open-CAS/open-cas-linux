@@ -7,4 +7,4 @@
    - name: Hint
      attributes:
        name: ValidValues
-       value: 'readahead;none'
+       value: 'readahead;region;none'

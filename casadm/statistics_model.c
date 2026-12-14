@@ -252,6 +252,9 @@ static void print_ioclass_usage_stats(struct ocf_stats_usage *stats, FILE* outfi
 static void print_req_stats(const struct ocf_stats_requests *stats,
 		FILE *outfile)
 {
+	char pf_title[32];
+	int pf_id;
+
 	print_table_header(outfile, 4, "Request statistics", "Count",
 			   "%", "[Units]");
 
@@ -297,11 +300,19 @@ static void print_req_stats(const struct ocf_stats_requests *stats,
 				     UNIT_REQUESTS, stats->serviced.fraction, "%lu",
 					 stats->serviced.value);
 
-	print_val_perc_table_section(outfile, "Prefetch: readahead",
-				     UNIT_REQUESTS,
-				     stats->prefetch[ocf_pf_readahead].fraction,
-				     "%lu",
-				     stats->prefetch[ocf_pf_readahead].value);
+	for (pf_id = 0; pf_id < ocf_pf_num; pf_id++) {
+		snprintf(pf_title, sizeof(pf_title), "Prefetch: %s",
+				prefetch_policy_to_name(pf_id));
+		if (pf_id == 0)
+			print_val_perc_table_section(outfile, pf_title,
+					UNIT_REQUESTS, stats->prefetch[pf_id].fraction,
+					"%lu", stats->prefetch[pf_id].value);
+		else
+			print_val_perc_table_row(outfile, pf_title,
+					UNIT_REQUESTS, stats->prefetch[pf_id].fraction,
+					"%lu", stats->prefetch[pf_id].value);
+	}
+
 	print_val_perc_table_row(outfile, "Cleaner",
 				     UNIT_REQUESTS, stats->cleaner.fraction, "%lu",
 					 stats->cleaner.value);
@@ -339,6 +350,16 @@ static void print_blk_stats(const struct ocf_stats_blocks *stats,
 				     UNIT_BLOCKS, stats->core_volume_wr.fraction, "%lu",
 					 stats->core_volume_wr.value);
 
+	get_stat_name(stat_name, max_stat_len, "Prefetch reads from core", postfix);
+	print_val_perc_table_row(outfile, stat_name,
+				     UNIT_BLOCKS, stats->prefetch_core_rd.fraction, "%lu",
+					 stats->prefetch_core_rd.value);
+
+	get_stat_name(stat_name, max_stat_len, "Cleaner writes to core", postfix);
+	print_val_perc_table_row(outfile, stat_name,
+				     UNIT_BLOCKS, stats->cleaner_core_wr.fraction, "%lu",
+					 stats->cleaner_core_wr.value);
+
 	get_stat_name(stat_name, max_stat_len, "Total to/from core", postfix);
 	print_val_perc_table_row(outfile, stat_name,
 				     UNIT_BLOCKS, stats->core_volume_total.fraction, "%lu",
@@ -351,6 +372,14 @@ static void print_blk_stats(const struct ocf_stats_blocks *stats,
 	print_val_perc_table_row(outfile, "Writes to cache",
 				     UNIT_BLOCKS, stats->cache_volume_wr.fraction, "%lu",
 					 stats->cache_volume_wr.value);
+
+	print_val_perc_table_row(outfile, "Prefetch writes to cache",
+				     UNIT_BLOCKS, stats->prefetch_cache_wr.fraction, "%lu",
+					 stats->prefetch_cache_wr.value);
+
+	print_val_perc_table_row(outfile, "Cleaner reads from cache",
+				     UNIT_BLOCKS, stats->cleaner_cache_rd.fraction, "%lu",
+					 stats->cleaner_cache_rd.value);
 
 	print_val_perc_table_row(outfile, "Total to/from cache",
 				     UNIT_BLOCKS, stats->cache_volume_total.fraction, "%lu",
@@ -373,24 +402,63 @@ static void print_blk_stats(const struct ocf_stats_blocks *stats,
 	print_val_perc_table_row(outfile, stat_name,
 				     UNIT_BLOCKS, stats->volume_total.fraction, "%lu",
 					 stats->volume_total.value);
+}
 
-	print_val_perc_table_section(outfile, "Prefetch core reads: readahead",
-				     UNIT_BLOCKS,
-				     stats->prefetch_core_rd[ocf_pf_readahead].fraction,
-				     "%lu",
-				     stats->prefetch_core_rd[ocf_pf_readahead].value);
+static void print_prefetch_policy_stats(const char *policy_name,
+		const struct ocf_stats_prefetch_policy *stats, FILE *outfile)
+{
+	char title[64];
 
-	print_val_perc_table_row(outfile, "Prefetch cache writes: readahead",
-				     UNIT_BLOCKS,
-				     stats->prefetch_cache_wr[ocf_pf_readahead].fraction,
-				     "%lu",
-				     stats->prefetch_cache_wr[ocf_pf_readahead].value);
-	print_val_perc_table_row(outfile, "Cleaner cache reads",
-				     UNIT_BLOCKS, stats->cleaner_cache_rd.fraction, "%lu",
-					 stats->cleaner_cache_rd.value);
-	print_val_perc_table_row(outfile, "Cleaner core writes",
-				     UNIT_BLOCKS, stats->cleaner_core_wr.fraction, "%lu",
-					 stats->cleaner_core_wr.value);
+#define PF_STAT_ROW(group_start, desc, field)					\
+	do {									\
+		snprintf(title, sizeof(title), "%s: %s", policy_name, desc);	\
+		if (group_start)						\
+			print_val_perc_table_section(outfile, title,		\
+					UNIT_BLOCKS, (field).fraction,		\
+					"%lu", (field).value);			\
+		else								\
+			print_val_perc_table_row(outfile, title,		\
+					UNIT_BLOCKS, (field).fraction,		\
+					"%lu", (field).value);			\
+	} while (0)
+
+	PF_STAT_ROW(true, "reads from core", stats->core_rd);
+	PF_STAT_ROW(false, "writes to cache", stats->cache_wr);
+
+	PF_STAT_ROW(true, "claimed by cache read (used)",
+			stats->claimed[ocf_pf_claim_cache_read]);
+	PF_STAT_ROW(false, "claimed by pass-through",
+			stats->claimed[ocf_pf_claim_pass_through]);
+	PF_STAT_ROW(false, "claimed by partial miss",
+			stats->claimed[ocf_pf_claim_partial_miss]);
+	PF_STAT_ROW(false, "claimed by write",
+			stats->claimed[ocf_pf_claim_write]);
+	PF_STAT_ROW(false, "claimed before data landed",
+			stats->claimed[ocf_pf_claim_unfilled]);
+	PF_STAT_ROW(false, "evicted unclaimed", stats->evicted);
+	PF_STAT_ROW(false, "outstanding", stats->outstanding);
+	PF_STAT_ROW(false, "demand blocks displaced", stats->displaced);
+
+	PF_STAT_ROW(true, "used coverage", stats->used_coverage);
+	PF_STAT_ROW(false, "predicted coverage", stats->predicted_coverage);
+	PF_STAT_ROW(false, "read amplification", stats->amplification);
+
+#undef PF_STAT_ROW
+}
+
+static void print_prefetch_stats(const struct ocf_stats_prefetch *stats,
+		FILE *outfile)
+{
+	int pf_id;
+
+	print_table_header(outfile, 4, "Prefetch statistics", "Count", "%", "[Units]");
+
+	for (pf_id = 0; pf_id < ocf_pf_num; pf_id++) {
+		print_prefetch_policy_stats(prefetch_policy_to_name(pf_id),
+				&stats->policy[pf_id], outfile);
+	}
+
+	print_prefetch_policy_stats("total", &stats->total, outfile);
 }
 
 static void print_err_stats(const struct ocf_stats_errors *stats,
@@ -441,6 +509,9 @@ void cache_stats_core_counters(const struct kcas_core_info *info,
 
 	if (stats_filters & STATS_FILTER_BLK)
 		print_blk_stats(&stats->blocks, false, outfile);
+
+	if (stats_filters & STATS_FILTER_PREFETCH)
+		print_prefetch_stats(&stats->prefetch, outfile);
 
 	if (stats_filters & STATS_FILTER_ERR)
 		print_err_stats(&stats->errors, outfile);
@@ -496,6 +567,9 @@ void print_stats_ioclass(struct kcas_io_class *io_class,
 
 	if (stats_filters & STATS_FILTER_BLK)
 		print_blk_stats(&stats->blocks, cache_stats, outfile);
+
+	if (stats_filters & STATS_FILTER_PREFETCH)
+		print_prefetch_stats(&stats->prefetch, outfile);
 }
 
 /**
@@ -661,6 +735,10 @@ void cache_stats_counters(struct kcas_get_stats *cache_stats, FILE *outfile,
 	/* Totals for blocks stats. */
 	if (stats_filters & STATS_FILTER_BLK)
 		print_blk_stats(&cache_stats->blocks, true, outfile);
+
+	/* Totals for prefetch stats. */
+	if (stats_filters & STATS_FILTER_PREFETCH)
+		print_prefetch_stats(&cache_stats->prefetch, outfile);
 
 	/* Totals for error stats. */
 	if (stats_filters & STATS_FILTER_ERR)

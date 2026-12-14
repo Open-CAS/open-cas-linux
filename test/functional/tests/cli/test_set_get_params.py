@@ -16,6 +16,7 @@ from api.cas.cache_config import (
     FlushParametersAcp,
     FlushParametersAlru,
     PrefetchParametersReadahead,
+    PrefetchParametersRegion,
     PrefetchPolicy,
     SeqCutOffParameters,
     SeqCutOffPolicy,
@@ -371,9 +372,11 @@ def test_set_get_prefetch_params(cache_mode):
     with TestRun.step("Check prefetch default parameters"):
         default_prefetch_policy = PrefetchPolicy.DEFAULT
         default_readahead_params = PrefetchParametersReadahead.default_readahead_params()
+        default_region_params = PrefetchParametersRegion.default_region_params()
         for i in range(caches_count):
             check_prefetch_policy(caches[i], default_prefetch_policy)
             check_readahead_parameters(caches[i], default_readahead_params)
+            check_region_parameters(caches[i], default_region_params)
 
     with TestRun.step("Set every prefetch policy combination for one cache instance"):
         for prefetch_policy in all_prefetch_policies():
@@ -422,6 +425,32 @@ def test_set_get_prefetch_params(cache_mode):
             for i in range(caches_count):
                 check_readahead_parameters(caches[i], readahead_params[i])
 
+    with TestRun.step(
+        "Set new random values for region prefetch policy parameters for one cache instance"
+    ):
+        for check in range(number_of_checks):
+            random_region_params = new_region_parameters_random_values()
+            caches[0].set_params_prefetch_region(random_region_params)
+
+            # Check changed parameters for first cache instance:
+            check_region_parameters(caches[0], random_region_params)
+
+            # Check default parameters for other cache instances:
+            for i in range(1, caches_count):
+                check_region_parameters(caches[i], default_region_params)
+
+    with TestRun.step(
+        "Set new random values for region prefetch policy parameters for all cache instances"
+    ):
+        for check in range(number_of_checks):
+            region_params = []
+            for i in range(caches_count):
+                random_region_params = new_region_parameters_random_values()
+                region_params.append(random_region_params)
+                caches[i].set_params_prefetch_region(random_region_params)
+            for i in range(caches_count):
+                check_region_parameters(caches[i], region_params[i])
+
 
 def all_prefetch_policies():
     policies = [PrefetchPolicy.none]
@@ -431,6 +460,16 @@ def all_prefetch_policies():
         policies += [combination | policy for combination in policies]
 
     return policies
+
+
+def new_region_parameters_random_values():
+    # At most 128 KiB, so size * count fits 8 MiB for any count, in either set order
+    region_params_range = PrefetchParametersRegion.region_params_range()
+    return PrefetchParametersRegion(
+        region_size=Size(random.choice([4, 8, 16, 32, 64, 128]), Unit.KibiByte),
+        region_count=random.randint(*region_params_range.region_count),
+        max_io_size=Size(random.randint(*region_params_range.max_io_size), Unit.KibiByte),
+    )
 
 
 def new_readahead_parameters_random_values():
@@ -605,6 +644,21 @@ def check_prefetch_policy(cache, prefetch_policy):
         TestRun.LOGGER.error(
             f"Prefetch policy for cache nr {cache.cache_id} "
             f"is {current_prefetch_policy}, should be {prefetch_policy}"
+        )
+
+
+def check_region_parameters(cache, region_params):
+    current_region_params = cache.get_prefetch_parameters_region()
+    if current_region_params != region_params:
+        TestRun.LOGGER.error(
+            f"Region prefetch policy parameters are not correct "
+            f"for cache nr {cache.cache_id}:\n"
+            f"Region size is {current_region_params.region_size}, "
+            f"should be {region_params.region_size}\n"
+            f"Region count is {current_region_params.region_count}, "
+            f"should be {region_params.region_count}\n"
+            f"Maximum IO size is {current_region_params.max_io_size}, "
+            f"should be {region_params.max_io_size}\n"
         )
 
 

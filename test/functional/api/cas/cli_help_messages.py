@@ -85,6 +85,7 @@ set_params_help = [
     r"seq-cutoff - Sequential cutoff parameters",
     r"prefetch - Prefetch policy parameters",
     r"prefetch-readahead - Prefetch readahead parameters",
+    r"prefetch-region - Prefetch region parameters",
     r"dirty-limit - Dirty data limit parameters",
     r"cleaning - Cleaning policy parameters",
     r"promotion - Promotion policy parameters",
@@ -107,11 +108,19 @@ set_params_help = [
     r"Options that are valid with --set-param \(-X\) --name \(-n\) prefetch are:",
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-p  --policy \<POLICY\>                Prefetch policy\. Comma-separated list of: "
-    r"\{readahead|none\}",
+    r"\{readahead\|region\|none\}",
     r"Options that are valid with --set-param \(-X\) --name \(-n\) prefetch-readahead are:",
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-t  --threshold \<KiB\>                Readahead threshold - minimum sequential stream "
     r"bytes before prefetching \[KiB\]",
+    r"Options that are valid with --set-param \(-X\) --name \(-n\) prefetch-region are:",
+    r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
+    r"-s  --region-size \<KiB\>              Size of the aligned region completed around a "
+    r"demand read \(must be a power of two\) \<4-2048\>\[KiB\] \(default: 32 KiB\)",
+    r"-c  --region-count \<NUMBER\>          Number of regions to fetch forward including "
+    r"the one the read is in \<1-64\> \(default: 1\)",
+    r"-m  --max-io-size \<KiB\>              Requests larger than this are left alone "
+    r"\<4-2048\>\[KiB\] \(default: 32 KiB\)",
     r"Options that are valid with --set-param \(-X\) --name \(-n\) dirty-limit are:",
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-p  --policy \<POLICY\>                Dirty limit policy\. Available policies: "
@@ -165,6 +174,7 @@ get_params_help = [
     r"seq-cutoff - Sequential cutoff parameters",
     r"prefetch - Prefetch policy parameters",
     r"prefetch-readahead - Prefetch readahead parameters",
+    r"prefetch-region - Prefetch region parameters",
     r"dirty-limit - Dirty data limit parameters",
     r"cleaning - Cleaning policy parameters",
     r"cleaning-alru - Cleaning policy ALRU parameters",
@@ -185,6 +195,9 @@ get_params_help = [
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-o  --output-format \<FORMAT\>         Output format: \{table|csv\}",
     r"Options that are valid with --get-param \(-G\) --name \(-n\) prefetch-readahead are:",
+    r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
+    r"-o  --output-format \<FORMAT\>         Output format: \{table|csv\}",
+    r"Options that are valid with --get-param \(-G\) --name \(-n\) prefetch-region are:",
     r"-i  --cache-id \<ID\>                  Identifier of cache instance \<1-16384\>",
     r"-o  --output-format \<FORMAT\>         Output format: \{table|csv\}",
     r"Options that are valid with --get-param \(-G\) --name \(-n\) dirty-limit are:",
@@ -276,7 +289,7 @@ stats_help = [
     r"pertaining to all cores assigned to given cache instance\.",
     r"-d  --io-class-id \[\<ID\>\]             Display per IO class statistics",
     r"-f  --filter \<FILTER-SPEC\>           Apply filters from the following set: "
-    r"\{all, conf, usage, req, blk, err\}",
+    r"\{all, conf, usage, req, blk, pf, err\}",
     r"-o  --output-format \<FORMAT\>         Output format: \{table|csv\}",
     r"-b  --by-id-path                     Display by-id path to disks instead of short form /dev/sdx",
 ]

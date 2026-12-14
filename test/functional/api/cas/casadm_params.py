@@ -16,6 +16,7 @@ class ParamName(Enum):
     cleaning_acp = "cleaning-acp"
     prefetch = "prefetch"
     prefetch_readahead = "prefetch-readahead"
+    prefetch_region = "prefetch-region"
     promotion = "promotion"
     promotion_nhit = "promotion-nhit"
 
@@ -34,6 +35,7 @@ class StatsFilter(Enum):
     usage = "usage"
     req = "request"
     blk = "block"
+    pf = "prefetch"
     err = "error"
 
     def __str__(self):

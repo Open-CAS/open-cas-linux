@@ -856,7 +856,7 @@
       "type": "timeseries",
       "targets": [
         {
-          "expr": "label_replace(-rate(opencas_cache_blocks_prefetch_core_read_readahead_total{cache_id=~\"$cache_id\"}[$__rate_interval]) * 4096, \"type\", \"core read\", \"\", \"\") or label_replace(rate(opencas_cache_blocks_prefetch_cache_write_readahead_total{cache_id=~\"$cache_id\"}[$__rate_interval]) * 4096, \"type\", \"cache write\", \"\", \"\")",
+          "expr": "label_replace(-rate(opencas_cache_prefetch_core_read_readahead_total{cache_id=~\"$cache_id\"}[$__rate_interval]) * 4096, \"type\", \"core read\", \"\", \"\") or label_replace(rate(opencas_cache_prefetch_cache_write_readahead_total{cache_id=~\"$cache_id\"}[$__rate_interval]) * 4096, \"type\", \"cache write\", \"\", \"\")",
           "legendFormat": "Cache {{cache_id}} readahead {{type}}",
           "refId": "A",
           "datasource": {

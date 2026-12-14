@@ -122,6 +122,7 @@ class PromotionPolicy(Enum):
 class PrefetchPolicy(IntFlag):
     none = 0
     readahead = 1
+    region = 2
     DEFAULT = none
 
     @classmethod
@@ -407,6 +408,38 @@ class PrefetchParametersReadahead:
         readahead_params = PrefetchParametersReadahead()
         readahead_params.threshold = Size(64, Unit.KibiByte)
         return readahead_params
+
+
+class PrefetchParametersRegion:
+    def __init__(self, region_size: Size = None, region_count: int = None,
+                 max_io_size: Size = None):
+        self.region_size = region_size
+        self.region_count = region_count
+        self.max_io_size = max_io_size
+
+    def __eq__(self, other):
+        return (
+            self.region_size == other.region_size
+            and self.region_count == other.region_count
+            and self.max_io_size == other.max_io_size
+        )
+
+    @staticmethod
+    def region_params_range():
+        # KiB; region_size must be a power of two, region_size * region_count <= 8 MiB
+        region_params = PrefetchParametersRegion()
+        region_params.region_size = (4, 2048)
+        region_params.region_count = (1, 64)
+        region_params.max_io_size = (4, 2048)
+        return region_params
+
+    @staticmethod
+    def default_region_params():
+        region_params = PrefetchParametersRegion()
+        region_params.region_size = Size(32, Unit.KibiByte)
+        region_params.region_count = 1
+        region_params.max_io_size = Size(32, Unit.KibiByte)
+        return region_params
 
 
 # Specify how IO requests unaligned to 4KiB should be handled

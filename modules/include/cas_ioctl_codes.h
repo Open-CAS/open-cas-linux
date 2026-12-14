@@ -169,6 +169,8 @@ struct kcas_get_stats {
 
 	struct ocf_stats_blocks blocks;
 
+	struct ocf_stats_prefetch prefetch;
+
 	struct ocf_stats_errors errors;
 
 	int ext_err_code;
@@ -345,6 +347,9 @@ enum kcas_cache_param_id {
 	cache_param_promotion_nhit_trigger_threshold,
 	cache_param_prefetch_policy_mask,
 	cache_param_prefetch_readahead_threshold,
+	cache_param_prefetch_region_size,
+	cache_param_prefetch_region_count,
+	cache_param_prefetch_region_max_io_size,
 	cache_param_dirty_limit_policy,
 	cache_param_dirty_limit_max_dirty,
 	cache_param_id_max,
