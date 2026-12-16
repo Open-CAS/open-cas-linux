@@ -91,5 +91,8 @@ def test_max_io_greater_in_core(cache_mode, cache_line_size):
 
             seek_bytes += block_size * 20   # each iteration will cover different disk part
 
+    with TestRun.step("Stop cache."):
+        cache.stop()
+
     with TestRun.step("Unload scsi_debug module."):
         scsi_debug.unload()
