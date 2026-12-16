@@ -11,6 +11,7 @@ from api.cas import casadm
 from storage_devices.disk import DiskType, DiskTypeSet
 from core.test_run import TestRun
 from test_tools.scsi_debug import ScsiDebug
+from test_tools.udev import Udev
 from type_def.size import Size, Unit
 
 scsi_dev_size_gb = str(40 * 1024)
@@ -45,11 +46,21 @@ def test_discard_on_huge_core():
         cache = casadm.start_cache(cache_part, force=True)
         core = cache.add_core(core_dev)
 
+    with TestRun.step("Disable udev."):
+        # Discard holds the inode lock of the device for minutes, so udev probing it
+        # at that time would trigger a hung task warning.
+        Udev.settle()
+        Udev.disable()
+
     with TestRun.step("Execute blkdiscard on core few times."):
         # RCU-sched type stall sometimes appears in dmesg log after more
         # than one execution of blkdiscard.
         for _ in range(8):
             TestRun.executor.run_expect_success(f"blkdiscard {core.path}")
+
+    with TestRun.step("Enable udev."):
+        Udev.enable()
+        Udev.settle()
 
     with TestRun.step("Check dmesg for RCU-sched stall."):
         check_for_rcu_sched_type_stall()
