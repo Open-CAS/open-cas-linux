@@ -821,6 +821,9 @@ int kcas_cache_destroy_all_core_exported_objects(ocf_cache_t cache)
 			continue;
 
 		cas_exp_obj_destroy(priv_top->exp_obj);
+
+		ocf_core_set_priv(core, NULL);
+		vfree(priv_top);
 	}
 
 	return 0;
