@@ -1,6 +1,7 @@
 #
 # Copyright(c) 2020-2021 Intel Corporation
 # Copyright(c) 2024-2025 Huawei Technologies Co., Ltd.
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
@@ -16,6 +17,7 @@ from api.cas.init_config import InitConfig
 from core.test_run import TestRun
 from storage_devices.disk import DiskTypeSet, DiskType
 from storage_devices.raid import RaidConfiguration, Raid, Level, MetadataVariant
+from test_tools.mdadm import Mdadm
 from test_tools.udev import Udev
 from type_def.size import Size, Unit
 
@@ -177,6 +179,13 @@ def test_udev_raid_core():
         check_if_dev_in_core_pool(core_dev, False)
         if core.get_status() != CoreStatus.active:
             TestRun.fail(f"Core status is {core.get_status()} instead of active.")
+
+    with TestRun.step("Stop cache."):
+        cache.stop()
+
+    with TestRun.step("Remove RAID0 volume."):
+        core_dev.stop()
+        Mdadm.zero_superblock(f"{core_disk.path} {core_disk2.path}")
 
 
 @pytest.mark.os_dependent
