@@ -10,7 +10,7 @@ from datetime import timedelta
 
 import pytest
 
-from api.cas import casadm
+from api.cas import casadm, cli_messages
 from api.cas.cache_config import CacheMode
 from core.test_run import TestRun
 from storage_devices.disk import DiskType, DiskTypeSet, DiskTypeLowerThan
@@ -88,6 +88,14 @@ def test_soft_hot_unplug_cache(cache_mode):
                 f"There are some inconsistencies in error stats "
                 f"for {cache_mode} cache mode:\n{failed_errors}"
             )
+
+    with TestRun.step("Stop cache"):
+        try:
+            cache.stop(no_data_flush=True)
+            TestRun.fail("Stopping cache without cache device should end with errors.")
+        except CmdException as e:
+            if not cli_messages.check_stderr_msg(e.output, cli_messages.stop_cache_errors):
+                TestRun.fail("Unexpected error message on cache stop.")
 
     with TestRun.step("Plug back cache device"):
         cache_dev.plug_all()
