@@ -23,7 +23,7 @@ from test_tools.udev import Udev
 from type_def.size import Size, Unit
 
 file_size = Size(640, Unit.GiB)
-required_disk_size = file_size * 1.02
+required_disk_size = (file_size * 1.02).align_up(Unit.MebiByte.value)
 bs = Size(64, Unit.MebiByte)
 mnt_point = "/mnt/cas/"
 
