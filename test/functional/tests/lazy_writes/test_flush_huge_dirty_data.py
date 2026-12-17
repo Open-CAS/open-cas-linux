@@ -13,7 +13,6 @@ from api.cas import casadm
 from api.cas.cache_config import CacheMode, CacheModeTrait, CleaningPolicy, SeqCutOffPolicy
 from api.cas.cli import stop_cmd
 from core.test_run import TestRun
-from storage_devices.device import Device
 from storage_devices.disk import DiskType, DiskTypeLowerThan, DiskTypeSet
 from test_tools.fio.fio import Fio
 from test_tools.fio.fio_param import IoEngine, ReadWrite
@@ -31,9 +30,11 @@ mnt_point = "/mnt/cas/"
 
 @pytest.mark.parametrizex("fs", Filesystem.regular())
 @pytest.mark.parametrizex("cache_mode", CacheMode.with_traits(CacheModeTrait.LazyWrites))
-@pytest.mark.require_disk("separate_dev", DiskTypeSet([DiskType.optane, DiskType.nand]))
-@pytest.mark.require_disk("cache", DiskTypeSet([DiskType.optane, DiskType.nand]))
-@pytest.mark.require_disk("core", DiskTypeLowerThan("cache"))
+@pytest.mark.require_disk(
+    "cache", DiskTypeSet([DiskType.optane, DiskType.nand]), min_size=required_disk_size
+)
+@pytest.mark.require_disk("core", DiskTypeLowerThan("cache"), min_size=required_disk_size)
+@pytest.mark.require_disk("separate_dev", DiskTypeLowerThan("cache"), min_size=required_disk_size)
 def test_flush_over_640_gibibytes_with_fs(cache_mode, fs):
     """
         title: Test of the ability to flush huge amount of dirty data on device with filesystem.
@@ -44,13 +45,10 @@ def test_flush_over_640_gibibytes_with_fs(cache_mode, fs):
     """
     with TestRun.step("Prepare devices for cache and core."):
         separate_dev = TestRun.disks['separate_dev']
-        check_disk_size(separate_dev)
         cache_dev = TestRun.disks['cache']
-        check_disk_size(cache_dev)
         cache_dev.create_partitions([required_disk_size])
         cache_part = cache_dev.partitions[0]
         core_dev = TestRun.disks['core']
-        check_disk_size(core_dev)
         Udev.disable()
 
     with TestRun.step(f"Start cache in {cache_mode} mode."):
@@ -132,8 +130,10 @@ def test_flush_over_640_gibibytes_with_fs(cache_mode, fs):
 
 
 @pytest.mark.parametrizex("cache_mode", CacheMode.with_traits(CacheModeTrait.LazyWrites))
-@pytest.mark.require_disk("cache", DiskTypeSet([DiskType.optane, DiskType.nand]))
-@pytest.mark.require_disk("core", DiskTypeLowerThan("cache"))
+@pytest.mark.require_disk(
+    "cache", DiskTypeSet([DiskType.optane, DiskType.nand]), min_size=required_disk_size
+)
+@pytest.mark.require_disk("core", DiskTypeLowerThan("cache"), min_size=required_disk_size)
 def test_flush_over_640_gibibytes_raw_device(cache_mode):
     """
         title: Test of the ability to flush huge amount of dirty data on raw device.
@@ -144,11 +144,9 @@ def test_flush_over_640_gibibytes_raw_device(cache_mode):
     """
     with TestRun.step("Prepare devices for cache and core."):
         cache_dev = TestRun.disks['cache']
-        check_disk_size(cache_dev)
         cache_dev.create_partitions([required_disk_size])
         cache_part = cache_dev.partitions[0]
         core_dev = TestRun.disks['core']
-        check_disk_size(core_dev)
         Udev.disable()
 
     with TestRun.step(f"Start cache in {cache_mode} mode."):
@@ -186,8 +184,3 @@ def test_flush_over_640_gibibytes_raw_device(cache_mode):
         output = TestRun.executor.run(stop_cmd(str(cache.cache_id)), timedelta(hours=12))
         if output.exit_code != 0:
             TestRun.fail(f"Stopping cache with flush failed!\n{output.stderr}")
-
-
-def check_disk_size(device: Device):
-    if device.size < required_disk_size:
-        pytest.skip(f"Not enough space on device {device.path}.")
