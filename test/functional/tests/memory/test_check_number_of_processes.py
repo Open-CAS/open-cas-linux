@@ -13,7 +13,7 @@ from storage_devices.disk import DiskType, DiskTypeSet, DiskTypeLowerThan
 from test_tools.os_tools import get_number_of_processes
 from type_def.size import Size, Unit
 
-cleaning_threads_expected = 1
+timer_threads_expected = 1
 management_thread_expected = 1
 fill_threads_expected = 0
 
@@ -24,7 +24,7 @@ def test_check_number_of_processes():
     """
         title: Check the number of processes created by CAS.
         description: |
-          For created CAS device check number of IO threads, cleaning threads, management threads,
+          For created CAS device check number of IO threads, timer threads, management threads,
            fill threads.
         pass_criteria:
           - Successful CAS creation.
@@ -54,11 +54,11 @@ def test_check_number_of_processes():
 
         validate_threads_number("IO threads", io_threads_actual, number_of_possible_cpus)
 
-    with TestRun.step("Check number of cleaning threads."):
-        cleaning_threads_actual = get_number_of_processes("cas_cl")
+    with TestRun.step("Check number of timer threads."):
+        timer_threads_actual = get_number_of_processes("cas_tm")
 
-        validate_threads_number("cleaning threads", cleaning_threads_actual,
-                                cleaning_threads_expected)
+        validate_threads_number("timer threads", timer_threads_actual,
+                                timer_threads_expected)
 
     with TestRun.step("Check number of management threads."):
         management_threads_actual = get_number_of_processes("cas_mngt")

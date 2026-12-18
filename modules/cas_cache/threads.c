@@ -10,13 +10,15 @@
 
 #define MAX_THREAD_NAME_SIZE 48
 
+/* Timer not armed */
+#define CAS_TIMER_IDLE S64_MAX
+
 struct cas_thread_info {
 	char name[MAX_THREAD_NAME_SIZE];
-	void *sync_data;
 	atomic_t stop;
-	atomic_t kicked;
+	/* timer deadline in jiffies64, CAS_TIMER_IDLE if none */
+	atomic64_t when;
 	struct completion compl;
-	struct completion sync_compl;
 	wait_queue_head_t wq;
 	struct task_struct *thread;
 };
@@ -58,61 +60,41 @@ static int _cas_io_queue_thread(void *data)
 	return 0;
 }
 
-static void _cas_cleaner_complete(ocf_cleaner_t c, uint32_t interval)
+static int _cas_timer_thread(void *data)
 {
-	struct cas_thread_info *info = ocf_cleaner_get_priv(c);
-	uint32_t *ms = info->sync_data;
-
-	*ms = interval;
-	complete(&info->sync_compl);
-}
-
-static int _cas_cleaner_thread(void *data)
-{
-	ocf_cleaner_t c = data;
-	ocf_cache_t cache = ocf_cleaner_get_cache(c);
-	struct cache_priv *cache_priv = ocf_cache_get_priv(cache);
+	ocf_timer_t timer = data;
 	struct cas_thread_info *info;
-	uint32_t ms;
-	ocf_queue_t queue;
+	s64 when, now;
+	long timeout;
 
-	BUG_ON(!c);
-
-	ENV_BUG_ON(!cache_priv);
 	/* complete the creation of the thread */
-	info = ocf_cleaner_get_priv(c);
+	info = ocf_timer_get_priv(timer);
 	BUG_ON(!info);
 
 	CAS_DAEMONIZE(info->thread->comm);
 
 	complete(&info->compl);
 
-	info->sync_data = &ms;
-	ocf_cleaner_set_cmpl(c, _cas_cleaner_complete);
+	while (!atomic_read(&info->stop)) {
+		now = (s64)get_jiffies_64();
+		when = atomic64_read(&info->when);
 
-	do {
-		if (atomic_read(&info->stop))
-			break;
-
-		atomic_set(&info->kicked, 0);
-		init_completion(&info->sync_compl);
-		queue = cache_priv->io_queues[raw_smp_processor_id()];
-		ocf_cleaner_run(c, queue);
-		wait_for_completion(&info->sync_compl);
-
-		/*
-		 * In case of nop cleaning policy we don't want to perform cleaning
-		 * until cleaner_kick() is called.
-		 */
-		if (ms == OCF_CLEANER_DISABLE) {
-			wait_event_interruptible(info->wq, atomic_read(&info->kicked) ||
-					atomic_read(&info->stop));
-		} else {
+		if (now < when) {
+			timeout = min_t(s64, when - now, MAX_SCHEDULE_TIMEOUT);
 			wait_event_interruptible_timeout(info->wq,
-					atomic_read(&info->kicked) || atomic_read(&info->stop),
-					msecs_to_jiffies(ms));
+					atomic64_read(&info->when) != when ||
+					atomic_read(&info->stop), timeout);
+			continue;
 		}
-	} while (true);
+
+		/* Disarm, unless a new deadline was set meanwhile */
+		if (atomic64_cmpxchg(&info->when, when,
+				CAS_TIMER_IDLE) != when) {
+			continue;
+		}
+
+		ocf_timer_run(timer);
+	}
 
 	CAS_COMPLETE_AND_EXIT(&info->compl, 0);
 
@@ -132,8 +114,8 @@ static int _cas_create_thread(struct cas_thread_info **pinfo,
 		return -ENOMEM;
 
 	atomic_set(&info->stop, 0);
+	atomic64_set(&info->when, CAS_TIMER_IDLE);
 	init_completion(&info->compl);
-	init_completion(&info->sync_compl);
 	init_waitqueue_head(&info->wq);
 
 	va_start(args, fmt);
@@ -214,34 +196,36 @@ void cas_stop_queue_thread(ocf_queue_t q)
 	_cas_stop_thread(info);
 }
 
-int cas_create_cleaner_thread(ocf_cleaner_t c)
+int cas_create_timer_thread(ocf_timer_t timer)
 {
 	struct cas_thread_info *info;
-	ocf_cache_t cache = ocf_cleaner_get_cache(c);
+	ocf_cache_t cache = ocf_timer_get_cache(timer);
 	int result;
 
-	result = _cas_create_thread(&info, _cas_cleaner_thread, c,
-			CAS_CPUS_ALL, "cas_cl_%s",
+	result = _cas_create_thread(&info, _cas_timer_thread, timer,
+			CAS_CPUS_ALL, "cas_tm_%s",
 			ocf_cache_get_name(cache));
 	if (!result) {
-		ocf_cleaner_set_priv(c, info);
+		ocf_timer_set_priv(timer, info);
 		_cas_start_thread(info);
 	}
 
 	return result;
 }
 
-void cas_kick_cleaner_thread(ocf_cleaner_t c)
+void cas_set_timer(ocf_timer_t timer, uint32_t ms)
 {
-	struct cas_thread_info *info = ocf_cleaner_get_priv(c);
-	atomic_set(&info->kicked, 1);
+	struct cas_thread_info *info = ocf_timer_get_priv(timer);
+
+	atomic64_set(&info->when,
+			(s64)get_jiffies_64() + msecs_to_jiffies(ms));
 	wake_up(&info->wq);
 }
 
-void cas_stop_cleaner_thread(ocf_cleaner_t c)
+void cas_stop_timer_thread(ocf_timer_t timer)
 {
-	struct cas_thread_info *info = ocf_cleaner_get_priv(c);
+	struct cas_thread_info *info = ocf_timer_get_priv(timer);
 	_cas_stop_thread(info);
-	ocf_cleaner_set_priv(c, NULL);
+	ocf_timer_set_priv(timer, NULL);
 }
 

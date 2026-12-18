@@ -32,8 +32,8 @@ io_size = Size(10000, Unit.Blocks4096)
 # for CAS cleaner to flush enough data for test purposes.
 time_to_wait = 30
 
-# Name of CAS cleaner to search for in running processes:
-cas_cleaner_process_name = "cas_cl_"
+# Name of CAS timer, which runs the cleaner, to search for in running processes:
+cas_timer_process_name = "cas_tm_"
 
 
 @pytest.mark.parametrize("cleaning_policy", CleaningPolicy)
@@ -66,10 +66,10 @@ def test_cleaning_policies_in_write_back(cleaning_policy: CleaningPolicy):
         cache.set_cleaning_policy(cleaning_policy=cleaning_policy)
         set_cleaning_policy_params(cache, cleaning_policy)
 
-    with TestRun.step("Check for running cleaner process"):
-        output = TestRun.executor.run(f"pgrep {cas_cleaner_process_name}")
+    with TestRun.step("Check for running timer process"):
+        output = TestRun.executor.run(f"pgrep {cas_timer_process_name}")
         if output.exit_code != 0:
-            TestRun.fail("Cleaner process is not running!")
+            TestRun.fail("Timer process is not running!")
 
     with TestRun.step(f"Add {cores_count} cores to the cache"):
         cores = [cache.add_core(partition) for partition in core_dev.partitions]
@@ -138,10 +138,10 @@ def test_cleaning_policies_in_write_through(cleaning_policy):
         cache.set_cleaning_policy(cleaning_policy=cleaning_policy)
         set_cleaning_policy_params(cache, cleaning_policy)
 
-    with TestRun.step("Check for running cleaner process"):
-        output = TestRun.executor.run(f"pgrep {cas_cleaner_process_name}")
+    with TestRun.step("Check for running timer process"):
+        output = TestRun.executor.run(f"pgrep {cas_timer_process_name}")
         if output.exit_code != 0:
-            TestRun.fail("Cleaner process is not running!")
+            TestRun.fail("Timer process is not running!")
 
     with TestRun.step(f"Add {cores_count} cores to the cache"):
         cores = [cache.add_core(partition) for partition in core_dev.partitions]
