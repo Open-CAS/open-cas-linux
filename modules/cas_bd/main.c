@@ -11,6 +11,10 @@
 #include "exp_obj_priv.h"
 #include "disk_priv.h"
 #include "exp_obj_box_priv.h"
+#include "abi.h"
+
+const int CAS_BD_ABI_SYMBOL = CAS_BD_ABI_VERSION;
+EXPORT_SYMBOL(CAS_BD_ABI_SYMBOL);
 
 static ssize_t delete_store(struct kobject *kobj, struct kobj_attribute *attr,
 		const char *buf, size_t count)
@@ -53,8 +57,8 @@ static int __init cas_bd_init_module(void)
 		goto error_sysfs;
 
 	printk(KERN_INFO "Open Cache Acceleration Software Linux"
-		" Version %s (%s)::Module cas_bd loaded successfully\n",
-		CAS_VERSION, CAS_KERNEL);
+		" Version %s (%s) ABI %d::Module cas_bd loaded successfully\n",
+		CAS_VERSION, CAS_KERNEL, CAS_BD_ABI_VERSION);
 
 	return 0;
 

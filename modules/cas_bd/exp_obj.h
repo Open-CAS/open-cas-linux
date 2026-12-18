@@ -31,6 +31,12 @@ struct cas_exp_obj_ops {
 	 *
 	 */
 	void (*submit_bio)(struct cas_exp_obj *exp_obj, struct bio *bio);
+
+	/**
+	 * @brief Last close of exported object (top) block device.
+	 *	Could be NULL.
+	 */
+	int (*last_close)(struct cas_exp_obj *exp_obj);
 };
 
 /**
