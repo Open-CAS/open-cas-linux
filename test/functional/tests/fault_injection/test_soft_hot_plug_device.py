@@ -1,10 +1,12 @@
 #
 # Copyright(c) 2019-2022 Intel Corporation
 # Copyright(c) 2024-2025 Huawei Technologies Co., Ltd.
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
 
+import errno
 import time
 from datetime import timedelta
 
@@ -214,6 +216,11 @@ def fio_prepare(core):
         .read_write(ReadWrite.randrw)
         .target(core.path)
         .continue_on_error(ErrorFilter.io)
+        .ignore_errors(
+            [errno.EIO, errno.EILSEQ, errno.ENODEV],
+            [errno.EIO, errno.EILSEQ, errno.ENODEV],
+            [],
+        )
         .direct(1)
         .run_time(timedelta(seconds=120))
         .time_based()
