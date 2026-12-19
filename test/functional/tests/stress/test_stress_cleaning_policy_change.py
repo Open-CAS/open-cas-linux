@@ -6,6 +6,8 @@
 
 import posixpath
 import random
+from datetime import timedelta
+
 import pytest
 
 from api.cas import casadm
@@ -60,6 +62,8 @@ def test_change_cleaning_policy_during_io_raw():
             .read_write(ReadWrite.randrw)
             .io_engine(IoEngine.sync)
             .block_size(Size(1, Unit.Blocks4096))
+            .time_based()
+            .run_time(timedelta(minutes=5))
         )
 
         fio_pid = fio.run_in_background()
@@ -122,6 +126,8 @@ def test_change_cleaning_policy_during_io_fs(filesystem):
             .read_write(ReadWrite.randrw)
             .io_engine(IoEngine.sync)
             .block_size(Size(1, Unit.Blocks4096))
+            .time_based()
+            .run_time(timedelta(minutes=5))
         )
 
         fio_pid = fio.run_in_background()
