@@ -53,7 +53,7 @@ def test_weak_modules():
         rsync_opencas_sources()
         clean_opencas_repo()
 
-        cas_pkg = Packages()
+        cas_pkg = Packages([])
         cas_pkg.create(TestRun.usr.working_dir)
 
     with TestRun.step("Remove any previous installations and cleanup"):
