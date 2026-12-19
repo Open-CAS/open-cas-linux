@@ -50,6 +50,7 @@ class _Rpm(RpmSet):
         arch: str = "",
         source: bool = False,
         dkms: bool = False,
+        kernel_version: str = "",
     ):
         TestRun.LOGGER.info(
             f"Creating Open CAS RPM packages ({'DKMS' if dkms else 'prebuilt'} modules)"
@@ -67,6 +68,7 @@ class _Rpm(RpmSet):
             arch,
             source,
             dkms,
+            kernel_version,
         )
 
 
@@ -121,6 +123,7 @@ def create_packages(
     arch: str = "",
     source: bool = False,
     dkms: bool = False,
+    kernel_version: str = "",
 ):
     pckgen = os.path.join(sources_dir, "tools", "pckgen.sh")
 
@@ -133,6 +136,8 @@ def create_packages(
         opts += f" {'srpm' if package_type.lower() == 'rpm' else 'dsc'}"
     if dkms:
         opts += " --with-dkms"
+    if kernel_version:
+        opts += f" --kernel-version {kernel_version}"
 
     packages_before = get_packages_list(package_type, packages_dir)
     TestRun.executor.run_expect_success(f"{pckgen} {opts} {sources_dir}")
