@@ -226,7 +226,11 @@ check_kernel_version() {
         echo -e "--- Building in mock environment '$MOCK_CFG' for kernel version: \e[33m$KVER_FULL\e[0m"
     else
         if [ "$KVER" ]; then
-            KVER_FULL=$(find /lib/modules/* /usr/src/kernels/* -maxdepth 0 -type d -name "$KVER*" -printf "%f\n" 2>/dev/null | sort -V | tail -n 1)
+            if [ -d "/lib/modules/$KVER" ] || [ -d "/usr/src/kernels/$KVER" ]; then
+                KVER_FULL="$KVER"
+            else
+                KVER_FULL=$(find /lib/modules/* /usr/src/kernels/* -maxdepth 0 -type d -name "$KVER*" -printf "%f\n" 2>/dev/null | sort -V | tail -n 1)
+            fi
             if [ ! "$KVER_FULL" ]; then
                 error "kernel version matching '$KVER' not found in /lib/modules/ nor /usr/src/kernels/"
             fi
