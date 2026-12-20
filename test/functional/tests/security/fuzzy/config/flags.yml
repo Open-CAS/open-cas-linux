@@ -7,4 +7,4 @@
    - name: Hint
      attributes:
        name: ValidValues
-       value: '-l;-f;--force;-n;--no-data-flush;-b;--by-id-path'
+       value: '-l;-f;--force;-n;--no-data-flush;-b;--by-id-path;--buffering-mode'

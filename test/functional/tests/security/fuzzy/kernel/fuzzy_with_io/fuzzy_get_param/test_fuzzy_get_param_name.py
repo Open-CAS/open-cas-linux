@@ -73,7 +73,8 @@ def test_fuzzy_get_param_name(cache_mode, cache_line_size, unaligned_io, use_io_
             raise Exception("Fio is not running.")
 
     with TestRun.step("Using Peach Fuzzer to create 'get parameter' command and run it."):
-        valid_values = [e.value for e in list(ParamName)]
+        # the cache is not in buffering mode
+        valid_values = [e.value for e in list(ParamName) if e != ParamName.buffering]
         PeachFuzzer.generate_config(get_fuzz_config("param_name.yml"))
         parameters = PeachFuzzer.generate_peach_fuzzer_parameters(TestRun.usr.fuzzy_iter_count)
         base_cmd = casadm_bin + _get_param_cmd(name="{param}", cache_id=str(core.cache_id))
