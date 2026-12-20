@@ -103,7 +103,8 @@ def get_cas_devices_dict() -> dict:
             params = [
                 ("id", cache_id),
                 ("device_path", device["disk"]),
-                ("status", CacheStatus(device["status"].lower())),
+                # drop the progress, as in "Flushing (97.8 %)"
+                ("status", CacheStatus(device["status"].split(" (")[0].lower())),
             ]
             devices["caches"][cache_id] = dict([(key, value) for key, value in params])
 
@@ -112,7 +113,7 @@ def get_cas_devices_dict() -> dict:
                 ("cache_id", cache_id),
                 ("core_id", (int(device["id"]) if device["id"] != "-" else device["id"])),
                 ("device_path", device["disk"]),
-                ("status", CoreStatus(device["status"].lower())),
+                ("status", CoreStatus(device["status"].split(" (")[0].lower())),
                 ("exp_obj", device["device"]),
             ]
             if core_pool:
