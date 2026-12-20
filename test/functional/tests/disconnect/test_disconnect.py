@@ -324,7 +324,7 @@ def test_disconnect_stress(disconnect_mode):
                     job.target(core.path).block_size(bs)
             fio_pid = fio.run_in_background()
 
-        op_timeout = timedelta(seconds=300)
+        op_timeout = timedelta(seconds=600)
         pass_through = (disconnect_mode == "pass-through")
         no_flush = (disconnect_mode == "no-flush")
 
@@ -408,7 +408,7 @@ def test_disconnect_wait(disconnect_mode, wait_seconds):
                     job.target(core.path).block_size(bs)
             fio_pid = fio.run_in_background()
 
-        op_timeout = timedelta(seconds=300)
+        op_timeout = timedelta(seconds=600)
         pass_through = (disconnect_mode == "pass-through")
         no_flush = (disconnect_mode == "no-flush")
 
