@@ -163,7 +163,7 @@ def test_data_integrity_5d_with_io_classification(filesystems):
             cache.stop()
 
     with TestRun.step("Calculate crc32 for each core"):
-        dev_crc32s = [crc32sum(dev.path, timeout=timedelta(hours=4)) for dev in core_devices]
+        dev_crc32s = [crc32sum(dev.path, timeout=timedelta(hours=4)) for dev in core_partitions]
 
     with TestRun.step("Compare crc32 sums for cores and core devices"):
         for core_crc32, dev_crc32, mode, fs in zip(
@@ -219,8 +219,8 @@ def test_data_integrity_5d():
 
     with TestRun.step("Add one core to each cache"):
         cores = [
-            casadm.add_core(cache, core_dev=core_device)
-            for cache, core_device in zip(caches, core_devices)
+            casadm.add_core(cache, core_dev=core_part)
+            for cache, core_part in zip(caches, core_partitions)
         ]
 
     with TestRun.step("Prepare fio workload config"):
@@ -252,7 +252,7 @@ def test_data_integrity_5d():
             cache.stop()
 
     with TestRun.step("Calculate crc32 for each core"):
-        dev_crc32s = [crc32sum(dev.path, timeout=timedelta(hours=4)) for dev in core_devices]
+        dev_crc32s = [crc32sum(dev.path, timeout=timedelta(hours=4)) for dev in core_partitions]
 
     with TestRun.step("Compare crc32 sums for cores and core devices"):
         for core_crc32, dev_crc32, mode in zip(core_crc32s, dev_crc32s, cache_modes):
