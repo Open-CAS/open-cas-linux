@@ -134,6 +134,7 @@ def test_data_integrity_5d_with_io_classification(filesystems):
         fio_run.blocksize_range(
             [(Size(512, Unit.Byte).get_value(), Size(128, Unit.KibiByte).get_value())]
         )
+        fio_run.open_files(512)
 
         for core in cores:
             min_file_size = 512
