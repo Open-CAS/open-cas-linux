@@ -775,6 +775,14 @@ def test_deb_packaging_dkms_builds_for_new_kernel():
         setup_packaging_test()
         if TestRun.executor.run(f"test -x {kernel_hook}").exit_code != 0:
             pytest.skip(f"{kernel_hook} is not there to rebuild modules for new kernels")
+        kernels_with_headers = TestRun.executor.run(
+            "ls -d /lib/modules/*/build/Makefile 2>/dev/null"
+        ).stdout.split()
+        if len(kernels_with_headers) < 2:
+            TestRun.block(
+                "Two kernels with headers are needed - DKMS deletes the module completely "
+                f"when removing it from its last kernel:\n{' '.join(kernels_with_headers)}"
+            )
 
     with TestRun.step("Install the packages"):
         install("current")

@@ -1,11 +1,13 @@
 #
 # Copyright(c) 2020-2022 Intel Corporation
 # Copyright(c) 2024-2025 Huawei Technologies Co., Ltd.
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
 from datetime import timedelta
 
+from connection.utils.output import CmdException
 from test_tools.common.wait import wait
 from core.test_run import TestRun
 from test_tools.dd import Dd
@@ -31,7 +33,9 @@ def copy_file(source, target, size, direct=None):
         dd.oflag("direct")
     elif direct == "iflag":
         dd.iflag("direct")
-    dd.run()
+    output = dd.run()
+    if output.exit_code != 0:
+        raise CmdException(f"Failed to copy {source} to {target}", output)
 
 
 def compare_files(file1_md5, file2_md5, should_differ=False):

@@ -51,10 +51,14 @@ def run_region_io(core, region, write):
 
 
 def regions_md5(core, regions):
-    output = TestRun.executor.run_expect_success(
-        f"dd if={core.path} bs=1M count={regions * int(region_size.get_value(Unit.MebiByte))} "
-        f"iflag=direct | md5sum"
+    dd = (
+        Dd()
+        .input(core.path)
+        .block_size(Size(1, Unit.MebiByte))
+        .count(regions * int(region_size.get_value(Unit.MebiByte)))
+        .iflag("direct")
     )
+    output = TestRun.executor.run_expect_success(f"{dd} | md5sum")
     return output.stdout.split()[0]
 
 

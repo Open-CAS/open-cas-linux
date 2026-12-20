@@ -1,16 +1,18 @@
 #
 # Copyright(c) 2019-2022 Intel Corporation
 # Copyright(c) 2024-2025 Huawei Technologies Co., Ltd.
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
 
+import errno
 import time
 from datetime import timedelta
 
 import pytest
 
-from api.cas import casadm
+from api.cas import casadm, cli_messages
 from api.cas.cache_config import CacheMode
 from core.test_run import TestRun
 from storage_devices.disk import DiskType, DiskTypeSet, DiskTypeLowerThan
@@ -88,6 +90,14 @@ def test_soft_hot_unplug_cache(cache_mode):
                 f"There are some inconsistencies in error stats "
                 f"for {cache_mode} cache mode:\n{failed_errors}"
             )
+
+    with TestRun.step("Stop cache"):
+        try:
+            cache.stop(no_data_flush=True)
+            TestRun.fail("Stopping cache without cache device should end with errors.")
+        except CmdException as e:
+            if not cli_messages.check_stderr_msg(e.output, cli_messages.stop_cache_errors):
+                TestRun.fail("Unexpected error message on cache stop.")
 
     with TestRun.step("Plug back cache device"):
         cache_dev.plug_all()
@@ -206,6 +216,11 @@ def fio_prepare(core):
         .read_write(ReadWrite.randrw)
         .target(core.path)
         .continue_on_error(ErrorFilter.io)
+        .ignore_errors(
+            [errno.EIO, errno.EILSEQ, errno.ENODEV],
+            [errno.EIO, errno.EILSEQ, errno.ENODEV],
+            [],
+        )
         .direct(1)
         .run_time(timedelta(seconds=120))
         .time_based()

@@ -26,6 +26,10 @@ from test_tools.os_tools import sync
 from type_def.size import Unit, Size
 
 template_config_path = "/etc/opencas/ioclass-config.csv"
+cache_part_size = Size(50, Unit.GibiByte)
+core_part_size = Size(150, Unit.GibiByte)
+cache_disk_min_size = (cache_part_size * 4 * 1.02).align_up(Unit.MebiByte.value)
+core_disk_min_size = (core_part_size * 1.02).align_up(Unit.MebiByte.value)
 
 
 def shuffled_fs_list(n):
@@ -35,11 +39,13 @@ def shuffled_fs_list(n):
 
 
 @pytest.mark.os_dependent
-@pytest.mark.require_disk("cache", DiskTypeSet([DiskType.optane, DiskType.nand]))
-@pytest.mark.require_disk("core1", DiskTypeLowerThan("cache"))
-@pytest.mark.require_disk("core2", DiskTypeLowerThan("cache"))
-@pytest.mark.require_disk("core3", DiskTypeLowerThan("cache"))
-@pytest.mark.require_disk("core4", DiskTypeLowerThan("cache"))
+@pytest.mark.require_disk(
+    "cache", DiskTypeSet([DiskType.optane, DiskType.nand]), min_size=cache_disk_min_size
+)
+@pytest.mark.require_disk("core1", DiskTypeLowerThan("cache"), min_size=core_disk_min_size)
+@pytest.mark.require_disk("core2", DiskTypeLowerThan("cache"), min_size=core_disk_min_size)
+@pytest.mark.require_disk("core3", DiskTypeLowerThan("cache"), min_size=core_disk_min_size)
+@pytest.mark.require_disk("core4", DiskTypeLowerThan("cache"), min_size=core_disk_min_size)
 @pytest.mark.parametrize("filesystems", [shuffled_fs_list(4)])
 def test_data_integrity_5d_with_io_classification(filesystems):
     """
@@ -62,12 +68,11 @@ def test_data_integrity_5d_with_io_classification(filesystems):
                         TestRun.disks['core3'],
                         TestRun.disks['core4']]
 
-        cache_device.create_partitions([Size(50, Unit.GibiByte)] * len(core_devices))
+        cache_device.create_partitions([cache_part_size] * len(core_devices))
 
         core_partitions = []
-        core_size = Size(150, Unit.GibiByte)
         for core_dev in core_devices:
-            core_dev.create_partitions([core_size])
+            core_dev.create_partitions([core_part_size])
             core_partitions.append(core_dev.partitions[0])
         sync()
 
@@ -107,7 +112,7 @@ def test_data_integrity_5d_with_io_classification(filesystems):
         ]
         config_max_file_sizes.append(config_max_file_sizes[-1] * 2)
         io_class_section_size = Size(
-            int(core_size.get_value(Unit.GibiByte) / len(config_max_file_sizes)),
+            int(core_part_size.get_value(Unit.GibiByte) / len(config_max_file_sizes)),
             Unit.GibiByte
         )
 
@@ -129,6 +134,7 @@ def test_data_integrity_5d_with_io_classification(filesystems):
         fio_run.blocksize_range(
             [(Size(512, Unit.Byte).get_value(), Size(128, Unit.KibiByte).get_value())]
         )
+        fio_run.open_files(512)
 
         for core in cores:
             min_file_size = 512
@@ -157,7 +163,7 @@ def test_data_integrity_5d_with_io_classification(filesystems):
             cache.stop()
 
     with TestRun.step("Calculate crc32 for each core"):
-        dev_crc32s = [crc32sum(dev.path, timeout=timedelta(hours=4)) for dev in core_devices]
+        dev_crc32s = [crc32sum(dev.path, timeout=timedelta(hours=4)) for dev in core_partitions]
 
     with TestRun.step("Compare crc32 sums for cores and core devices"):
         for core_crc32, dev_crc32, mode, fs in zip(
@@ -169,11 +175,13 @@ def test_data_integrity_5d_with_io_classification(filesystems):
 
 
 @pytest.mark.os_dependent
-@pytest.mark.require_disk("cache", DiskTypeSet([DiskType.optane, DiskType.nand]))
-@pytest.mark.require_disk("core1", DiskTypeLowerThan("cache"))
-@pytest.mark.require_disk("core2", DiskTypeLowerThan("cache"))
-@pytest.mark.require_disk("core3", DiskTypeLowerThan("cache"))
-@pytest.mark.require_disk("core4", DiskTypeLowerThan("cache"))
+@pytest.mark.require_disk(
+    "cache", DiskTypeSet([DiskType.optane, DiskType.nand]), min_size=cache_disk_min_size
+)
+@pytest.mark.require_disk("core1", DiskTypeLowerThan("cache"), min_size=core_disk_min_size)
+@pytest.mark.require_disk("core2", DiskTypeLowerThan("cache"), min_size=core_disk_min_size)
+@pytest.mark.require_disk("core3", DiskTypeLowerThan("cache"), min_size=core_disk_min_size)
+@pytest.mark.require_disk("core4", DiskTypeLowerThan("cache"), min_size=core_disk_min_size)
 def test_data_integrity_5d():
     """
     title: Data integrity long test on raw devices.
@@ -195,11 +203,11 @@ def test_data_integrity_5d():
                         TestRun.disks['core3'],
                         TestRun.disks['core4']]
 
-        cache_device.create_partitions([Size(50, Unit.GibiByte)] * len(core_devices))
+        cache_device.create_partitions([cache_part_size] * len(core_devices))
 
         core_partitions = []
         for core_dev in core_devices:
-            core_dev.create_partitions([Size(150, Unit.GibiByte)])
+            core_dev.create_partitions([core_part_size])
             core_partitions.append(core_dev.partitions[0])
         sync()
 
@@ -211,8 +219,8 @@ def test_data_integrity_5d():
 
     with TestRun.step("Add one core to each cache"):
         cores = [
-            casadm.add_core(cache, core_dev=core_device)
-            for cache, core_device in zip(caches, core_devices)
+            casadm.add_core(cache, core_dev=core_part)
+            for cache, core_part in zip(caches, core_partitions)
         ]
 
     with TestRun.step("Prepare fio workload config"):
@@ -244,7 +252,7 @@ def test_data_integrity_5d():
             cache.stop()
 
     with TestRun.step("Calculate crc32 for each core"):
-        dev_crc32s = [crc32sum(dev.path, timeout=timedelta(hours=4)) for dev in core_devices]
+        dev_crc32s = [crc32sum(dev.path, timeout=timedelta(hours=4)) for dev in core_partitions]
 
     with TestRun.step("Compare crc32 sums for cores and core devices"):
         for core_crc32, dev_crc32, mode in zip(core_crc32s, dev_crc32s, cache_modes):

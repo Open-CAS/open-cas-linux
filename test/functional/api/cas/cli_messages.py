@@ -61,12 +61,6 @@ standby_init_with_existing_filesystem = [
 
 error_inserting_cache = [r"Error inserting cache \d+"]
 
-reinitialize_with_force_or_recovery = [
-    r"Old metadata found on device\.",
-    r"Please load cache metadata using --load option or use --force to",
-    r" discard on-disk metadata and start fresh cache instance\.",
-]
-
 remove_inactive_core_with_remove_command = [
     r"Core is inactive\. To manage the inactive core use '--remove-inactive' command\."
 ]

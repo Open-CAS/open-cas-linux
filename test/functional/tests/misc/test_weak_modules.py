@@ -29,8 +29,9 @@ def test_weak_modules():
     """
     title: Test for weak-modules symlinks handling.
     description: |
-      Test if symlinks for CAS modules in kernels's weak-updates directory
-      are properly created and removed during RPM package install/uninstall.
+      Test if symlinks for CAS modules built for another kABI-compatible kernel
+      are properly created in the running kernel's weak-updates directory and
+      removed during RPM package install/uninstall.
     pass_criteria:
       - working symlinks for CAS modules are created after installation
       - no broken symlinks are left after uninstallation
@@ -49,12 +50,27 @@ def test_weak_modules():
             )
             return
 
-    with TestRun.step("Create RPM packages"):
+    with TestRun.step("Find another kernel with the same kABI to build the modules for"):
+        running_kernel = TestRun.executor.run_expect_success("uname -r").stdout.strip()
+        kabi_prefix = re.match(r"[^-]+-\d+\.", running_kernel).group()
+        kernels = TestRun.executor.run_expect_success(
+            "ls /usr/src/kernels | sort -V"
+        ).stdout.split()
+        flavor = running_kernel.rsplit(".", 1)[-1]
+        kernels = [
+            k for k in kernels
+            if k.startswith(kabi_prefix) and k.rsplit(".", 1)[-1] == flavor and k != running_kernel
+        ]
+        if not kernels:
+            pytest.skip(f"No kernel-devel matching {kabi_prefix}* other than {running_kernel}")
+        build_kernel = kernels[-1]
+
+    with TestRun.step(f"Create RPM packages for kernel {build_kernel}"):
         rsync_opencas_sources()
         clean_opencas_repo()
 
-        cas_pkg = Packages()
-        cas_pkg.create(TestRun.usr.working_dir)
+        cas_pkg = Packages([])
+        cas_pkg.create(TestRun.usr.working_dir, kernel_version=build_kernel)
 
     with TestRun.step("Remove any previous installations and cleanup"):
         cas_pkg.uninstall_all_matching("open-cas-linux")

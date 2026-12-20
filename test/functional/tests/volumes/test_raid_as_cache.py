@@ -14,6 +14,7 @@ from core.test_run import TestRun
 from storage_devices.disk import DiskType, DiskTypeSet, DiskTypeLowerThan
 from storage_devices.raid import Raid, RaidConfiguration, MetadataVariant, Level
 from test_tools.fs_tools import Filesystem, create_random_test_file, remove
+from test_tools.mdadm import Mdadm
 from type_def.size import Size, Unit
 
 mount_point = "/mnt/test"
@@ -77,6 +78,14 @@ def test_raid_as_cache(cache_mode):
             remove(test_file_copied.full_path, True)
 
         TestRun.LOGGER.info("Successful verification.")
+
+    with TestRun.step("Unmount core and stop cache."):
+        core.unmount()
+        cache.stop()
+
+    with TestRun.step("Remove RAID1."):
+        raid_volume.stop()
+        Mdadm.zero_superblock(f"{raid_disk_1.path} {raid_disk_2.path}")
 
 
 @pytest.mark.parametrize("cache_mode", CacheMode)
@@ -142,3 +151,12 @@ def test_many_cores_raid_as_cache(cache_mode):
 
     with TestRun.step("Compare checksum on second core."):
         compare_md5sums(core2_md5sums, mount_point2)
+
+    with TestRun.step("Unmount cores and stop cache."):
+        core1.unmount()
+        core2.unmount()
+        cache.stop()
+
+    with TestRun.step("Remove RAID0."):
+        raid_volume.stop()
+        Mdadm.zero_superblock(f"{raid_part_1.path} {raid_part_2.path}")

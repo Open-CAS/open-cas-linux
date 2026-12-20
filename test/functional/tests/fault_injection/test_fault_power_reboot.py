@@ -1,6 +1,7 @@
 #
 # Copyright(c) 2022 Intel Corporation
 # Copyright(c) 2024-2025 Huawei Technologies
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
@@ -44,10 +45,9 @@ def test_fault_power_reboot():
         cache.add_core(core_dev)
 
     with TestRun.step("Mark log lines for later validation of new entries."):
-        last_read_line = 1
-        log_lines = TestRun.executor.run_expect_success(
-            f"tail -qn +{last_read_line} {log_path}").stdout.splitlines()
-        last_read_line += len(log_lines)
+        last_read_line = int(
+            TestRun.executor.run_expect_success(f"wc -l < {log_path}").stdout
+        ) + 1
 
     with TestRun.step("Hard reset."):
         power_control = TestRun.plugin_manager.get_plugin('power_control')
@@ -57,11 +57,10 @@ def test_fault_power_reboot():
         output = TestRun.executor.run_expect_fail(cli.start_cmd(
             cache_dev=str(cache_dev.path),
             force=False, load=False))
-        if cli_messages.check_stderr_msg(output, cli_messages.error_inserting_cache) and \
-                cli_messages.check_stderr_msg(output,
-                                              cli_messages.reinitialize_with_force_or_recovery):
-            TestRun.LOGGER.info(f"Found expected exception: {cli_messages.error_inserting_cache}"
-                                f" and {cli_messages.reinitialize_with_force_or_recovery}")
+        if cli_messages.check_stderr_msg(output,
+                                         cli_messages.start_cache_with_existing_metadata):
+            TestRun.LOGGER.info("Found expected exception: "
+                                f"{cli_messages.start_cache_with_existing_metadata}")
 
     with TestRun.step("Start cache with load."):
         try:
@@ -71,12 +70,12 @@ def test_fault_power_reboot():
             TestRun.LOGGER.error(f"Failed to load cache device. Exception: {e.output}")
 
         time.sleep(wait_short_time)
-        message_found = check_log(last_read_line, cli_messages.reinitialize_with_force_or_recovery)
+        message_found = check_log(last_read_line, cli_messages.start_cache_with_existing_metadata)
 
         # check log second time in case that operation logging would take some more time
         if not message_found:
             time.sleep(wait_long_time)
-            result = check_log(last_read_line, cli_messages.reinitialize_with_force_or_recovery)
+            result = check_log(last_read_line, cli_messages.start_cache_with_existing_metadata)
             if not result:
                 TestRun.LOGGER.error("Haven't found expected message in the log.")
 

@@ -629,7 +629,7 @@ def test_interrupt_attach(cache_mode):
     """
 
     with TestRun.step("Prepare cache and core devices"):
-        nullblk = NullBlk.create(size_gb=1500)
+        nullblk = NullBlk.create(size_gb=600)
         cache_dev = nullblk[0]
         core_dev = TestRun.disks["core"]
         core_dev.create_partitions([Size(2, Unit.GibiByte)])

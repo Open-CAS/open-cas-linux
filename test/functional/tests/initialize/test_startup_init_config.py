@@ -218,7 +218,7 @@ def test_cas_startup_lazy():
         output = casctl.init(True)
         if output.exit_code != 0:
             TestRun.fail(
-                f"Failed to initialize caches from config file. Error: {output.stdout}"
+                f"Failed to initialize caches from config file. Error: {output.stderr}"
             )
         casadm.stop_all_caches()
 
@@ -325,7 +325,7 @@ def test_cas_startup_negative_missing_core():
         output = casctl.init(True)
         if output.exit_code != 0:
             TestRun.fail(
-                f"Failed to initialize caches from config file. Error: {output.stdout}"
+                f"Failed to initialize caches from config file. Error: {output.stderr}"
             )
         casadm.stop_all_caches()
 
@@ -404,7 +404,7 @@ def test_cas_startup_negative_missing_cache():
         output = casctl.init(True)
         if output.exit_code != 0:
             TestRun.fail(
-                f"Failed to initialize caches from config file. Error: {output.stdout}"
+                f"Failed to initialize caches from config file. Error: {output.stderr}"
             )
         casadm.stop_all_caches()
 
@@ -489,7 +489,7 @@ def test_failover_config_startup():
         output = casctl.init(True)
         if output.exit_code != 0:
             TestRun.fail(
-                f"Failed to initialize caches from config file. Error: {output.stdout}"
+                f"Failed to initialize caches from config file. Error: {output.stderr}"
             )
         casadm.stop_all_caches()
 
@@ -583,7 +583,7 @@ def test_failover_config_startup_negative():
         output = casctl.init(True)
         if output.exit_code != 0:
             TestRun.fail(
-                f"Failed to initialize caches from config file. Error: {output.stdout}"
+                f"Failed to initialize caches from config file. Error: {output.stderr}"
             )
         casadm.stop_all_caches()
 

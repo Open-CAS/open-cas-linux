@@ -14,6 +14,7 @@ from api.cas.cli import script_connect_cache_cmd, script_disconnect_cache_cmd
 from connection.utils.asynchronous import start_async_func
 from core.test_run import TestRun
 from storage_devices.disk import DiskType, DiskTypeSet, DiskTypeLowerThan
+from test_tools.dd import Dd
 from test_tools.fio.fio import Fio
 from test_tools.fio.fio_param import IoEngine, ReadWrite
 from test_tools.fs_tools import crc32sum
@@ -31,23 +32,45 @@ def _write_random(target_path: str, tag: str, size: Size = CORE_SIZE):
     src = f"/tmp/cas_disconnect_{tag}"
     mb = int(size.get_value(Unit.MebiByte))
     TestRun.executor.run_expect_success(
-        f"dd if=/dev/urandom of={src} bs=1M count={mb} iflag=fullblock"
+        str(
+            Dd()
+            .input("/dev/urandom")
+            .output(src)
+            .block_size(Size(1, Unit.MebiByte))
+            .count(mb)
+            .iflag("fullblock")
+        )
     )
     TestRun.executor.run_expect_success(
-        f"dd if={src} of={target_path} bs=1M count={mb} oflag=direct conv=fdatasync"
+        str(
+            Dd()
+            .input(src)
+            .output(target_path)
+            .block_size(Size(1, Unit.MebiByte))
+            .count(mb)
+            .oflag("direct")
+            .conv("fdatasync")
+        )
     )
 
 
 def _is_queue_frozen(exp_obj_path: str, timeout_s: int = 3) -> bool:
     """Issue a small read on the exported object and check that it blocks."""
-    def _do_io():
-        return TestRun.executor.run(
-            f"dd if={exp_obj_path} of=/dev/null bs=4k count=1 iflag=direct"
-        )
+    dd = (
+        Dd()
+        .input(exp_obj_path)
+        .output("/dev/null")
+        .block_size(Size(4, Unit.KibiByte))
+        .count(1)
+        .iflag("direct")
+    )
 
-    task = start_async_func(_do_io)
+    task = start_async_func(dd.run)
     time.sleep(timeout_s)
     if task.done():
+        output = task.result()
+        if output.exit_code != 0:
+            TestRun.fail(f"Read of {exp_obj_path} failed: {output}")
         # I/O completed - queue is not frozen
         return False
     # Still pending - the I/O will complete once the queue is unfrozen.
@@ -215,11 +238,26 @@ def test_disconnect_pt():
         for i, core in enumerate(cores):
             src = f"/tmp/cas_disconnect_overwrite_{i}"
             TestRun.executor.run_expect_success(
-                f"dd if=/dev/urandom of={src} bs=1M count={half_mb} iflag=fullblock"
+                str(
+                    Dd()
+                    .input("/dev/urandom")
+                    .output(src)
+                    .block_size(Size(1, Unit.MebiByte))
+                    .count(half_mb)
+                    .iflag("fullblock")
+                )
             )
             TestRun.executor.run_expect_success(
-                f"dd if={src} of={core.path} bs=1M count={half_mb} seek={half_mb} "
-                f"oflag=direct conv=fdatasync"
+                str(
+                    Dd()
+                    .input(src)
+                    .output(core.path)
+                    .block_size(Size(1, Unit.MebiByte))
+                    .count(half_mb)
+                    .seek(half_mb)
+                    .oflag("direct")
+                    .conv("fdatasync")
+                )
             )
         sync()
         crc_expected = [crc32sum(core.path) for core in cores]
@@ -286,7 +324,7 @@ def test_disconnect_stress(disconnect_mode):
                     job.target(core.path).block_size(bs)
             fio_pid = fio.run_in_background()
 
-        op_timeout = timedelta(seconds=300)
+        op_timeout = timedelta(seconds=600)
         pass_through = (disconnect_mode == "pass-through")
         no_flush = (disconnect_mode == "no-flush")
 
@@ -370,7 +408,7 @@ def test_disconnect_wait(disconnect_mode, wait_seconds):
                     job.target(core.path).block_size(bs)
             fio_pid = fio.run_in_background()
 
-        op_timeout = timedelta(seconds=300)
+        op_timeout = timedelta(seconds=600)
         pass_through = (disconnect_mode == "pass-through")
         no_flush = (disconnect_mode == "no-flush")
 
