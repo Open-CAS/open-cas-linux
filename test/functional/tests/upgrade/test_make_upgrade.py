@@ -15,6 +15,7 @@ from api.cas.cache_config import CacheMode, CacheStatus
 from api.cas.installer import clean_opencas_repo, rsync_opencas_sources
 from core.test_run import TestRun
 from storage_devices.disk import DiskType, DiskTypeSet, DiskTypeLowerThan
+from test_tools.dd import Dd
 from test_tools.fs_tools import remove
 from type_def.size import Size, Unit
 
@@ -118,7 +119,15 @@ def test_make_upgrade(direction):
         TestRun.executor.run_expect_success(
             f"head -c {int(CORE_SIZE.get_value())} /dev/urandom > {data_file}"
         )
-        TestRun.executor.run_expect_success(f"dd if={data_file} of={core.path} bs=1M conv=fsync")
+        TestRun.executor.run_expect_success(
+            str(
+                Dd()
+                .input(data_file)
+                .output(core.path)
+                .block_size(Size(1, Unit.MebiByte))
+                .conv("fsync")
+            )
+        )
 
         if cache.get_dirty_blocks().get_value() == 0:
             TestRun.fail("Cache holds no dirty data to carry across the upgrade")
@@ -201,7 +210,13 @@ def test_make_upgrade_under_io(direction, disconnect_mode):
             f"head -c {int(CORE_SIZE.get_value())} /dev/urandom > {data_file}"
         )
         TestRun.executor.run_expect_success(
-            f"dd if={data_file} of={data_core.path} bs=1M conv=fsync"
+            str(
+                Dd()
+                .input(data_file)
+                .output(data_core.path)
+                .block_size(Size(1, Unit.MebiByte))
+                .conv("fsync")
+            )
         )
 
     with TestRun.step("Start verified I/O on the second core"):
@@ -414,7 +429,15 @@ def test_make_upgrade_cache_running():
         TestRun.executor.run_expect_success(
             f"head -c {int(CORE_SIZE.get_value())} /dev/urandom > {data_file}"
         )
-        TestRun.executor.run_expect_success(f"dd if={data_file} of={core.path} bs=1M conv=fsync")
+        TestRun.executor.run_expect_success(
+            str(
+                Dd()
+                .input(data_file)
+                .output(core.path)
+                .block_size(Size(1, Unit.MebiByte))
+                .conv("fsync")
+            )
+        )
         files_before = TestRun.executor.run(installed_files_checksums).stdout
 
     with TestRun.step(f"Upgrade to {new.version}"):

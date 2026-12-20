@@ -682,7 +682,8 @@ def test_standby_start_stop(cache_line_size):
             .block_size(block_size) \
             .seek(offset) \
             .run()
-        data_md5sum_cmd = f"dd if={data_part.path} bs={block_size.value} skip={offset} | md5sum"
+        dd = Dd().input(data_part.path).block_size(block_size).skip(offset)
+        data_md5sum_cmd = f"{dd} | md5sum"
         data_md5 = TestRun.executor.run(data_md5sum_cmd).stdout.split()[0]
 
     with TestRun.step("Start standby cache with the tested cache line size"):
@@ -708,7 +709,8 @@ def test_standby_start_stop(cache_line_size):
 
     with TestRun.step("Count checksum of data read from the cache device "
                       "and compare with the checksum of data writen to the standby cache"):
-        md5sum_cmd = f"dd if={cache_part.path} bs={block_size.value} skip={offset} | md5sum"
+        dd = Dd().input(cache_part.path).block_size(block_size).skip(offset)
+        md5sum_cmd = f"{dd} | md5sum"
         cache_part_md5 = TestRun.executor.run(md5sum_cmd).stdout.split()[0]
         if data_md5 != cache_part_md5:
             TestRun.fail("The counted checksum of the data read from cache device"
