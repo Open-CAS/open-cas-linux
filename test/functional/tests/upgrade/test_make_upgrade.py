@@ -347,8 +347,10 @@ def test_make_upgrade_fallback_mismatch():
 @pytest.mark.parametrize(
     "unloaded, expected_error",
     [
-        ("cas_cache", "Module cas_cache is not currently loaded"),
-        ("cas_cache cas_bd", "cas_bd not loaded"),
+        pytest.param(
+            "cas_cache", "Module cas_cache is not currently loaded", id="cas_cache"
+        ),
+        pytest.param("cas_cache cas_bd", "cas_bd not loaded", id="cas_cache_and_cas_bd"),
     ],
 )
 def test_make_upgrade_modules_not_loaded(unloaded, expected_error):
