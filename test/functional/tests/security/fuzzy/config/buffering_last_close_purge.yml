@@ -1,0 +1,10 @@
+- name: String
+  attributes:
+    name: LastClosePurge
+    value: 'enabled'
+    mutable: 'true'
+  children:
+   - name: Hint
+     attributes:
+       name: ValidValues
+       value: 'enabled;disabled'
