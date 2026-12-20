@@ -8,6 +8,7 @@
 
 #include <linux/list.h>
 #include <linux/mutex.h>
+#include <linux/rwsem.h>
 #include <linux/blk-mq.h>
 
 #include "exp_obj.h"
@@ -21,6 +22,11 @@ struct cas_exp_obj {
 	struct request_queue *queue;
 
 	struct block_device *locked_bd;
+
+	/* Held for read by a running last_close(), for write to replace owner,
+	 * ops and private
+	 */
+	struct rw_semaphore ops_sem;
 
 	struct module *owner;
 

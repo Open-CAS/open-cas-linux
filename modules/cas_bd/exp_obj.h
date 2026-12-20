@@ -35,6 +35,12 @@ struct cas_exp_obj_ops {
 	/**
 	 * @brief Last close of exported object (top) block device.
 	 *	Could be NULL.
+	 *
+	 * The private data stays valid until it returns: depositing the
+	 * exported object in the box waits for it. Thus it must not wait for
+	 * a lock held around the deposit, unless the exported object can't be
+	 * deposited.
+	 * A nonzero result makes the exported object fail all I/O.
 	 */
 	int (*last_close)(struct cas_exp_obj *exp_obj);
 };
