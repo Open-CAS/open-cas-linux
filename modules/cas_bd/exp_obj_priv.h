@@ -9,6 +9,7 @@
 #include <linux/list.h>
 #include <linux/mutex.h>
 #include <linux/rwsem.h>
+#include <linux/workqueue.h>
 #include <linux/blk-mq.h>
 
 #include "exp_obj.h"
@@ -39,6 +40,9 @@ struct cas_exp_obj {
 	struct mutex openers_lock;
 	unsigned int openers;
 	bool claimed;
+	/* Deleted while open: dismantled on the last close */
+	bool deleting;
+	struct work_struct delete_work;
 
 	int minor_slot;
 
@@ -55,5 +59,7 @@ int __init cas_init_exp_objs(void);
 void cas_deinit_exp_objs(void);
 
 void cas_exp_obj_set_error(struct cas_exp_obj *exp_obj);
+
+void cas_exp_obj_delete(struct cas_exp_obj *exp_obj);
 
 #endif

@@ -27,6 +27,8 @@ struct cas_exp_obj_global {
 	struct ida minor_ida;
 
 	struct kmem_cache *kmem_cache;
+
+	struct workqueue_struct *delete_wq;
 } exp_obj_global;
 
 static inline int bd_claim_by_disk(struct block_device *bdev, void *holder,
@@ -58,19 +60,28 @@ int __init cas_init_exp_objs(void)
 
 	exp_obj_global.kmem_cache = kmem_cache_create("cas_exp_obj",
 			sizeof(struct cas_exp_obj), 0, 0, NULL);
-	if (!exp_obj_global.kmem_cache) {
-		ida_destroy(&exp_obj_global.minor_ida);
-		unregister_blkdev(exp_obj_global.disk_major, "cas");
-		return -ENOMEM;
-	}
+	if (!exp_obj_global.kmem_cache)
+		goto error_kmem_cache;
+
+	exp_obj_global.delete_wq = alloc_workqueue("cas_exp_obj_delete", 0, 0);
+	if (!exp_obj_global.delete_wq)
+		goto error_delete_wq;
 
 	return 0;
+
+error_delete_wq:
+	kmem_cache_destroy(exp_obj_global.kmem_cache);
+error_kmem_cache:
+	ida_destroy(&exp_obj_global.minor_ida);
+	unregister_blkdev(exp_obj_global.disk_major, "cas");
+	return -ENOMEM;
 }
 
 void cas_deinit_exp_objs(void)
 {
 	CAS_DEBUG_TRACE();
 
+	destroy_workqueue(exp_obj_global.delete_wq);
 	kmem_cache_destroy(exp_obj_global.kmem_cache);
 	ida_destroy(&exp_obj_global.minor_ida);
 	unregister_blkdev(exp_obj_global.disk_major, "cas");
@@ -182,6 +193,7 @@ CAS_BDEV_OPEN(_cas_exp_obj_open, struct gendisk *gd)
 CAS_BDEV_CLOSE(_cas_exp_obj_close, struct gendisk *gd)
 {
 	struct cas_exp_obj *exp_obj = gd->private_data;
+	bool delete;
 
 	BUG_ON(exp_obj->openers == 0);
 
@@ -200,7 +212,12 @@ CAS_BDEV_CLOSE(_cas_exp_obj_close, struct gendisk *gd)
 
 	mutex_lock(&exp_obj->openers_lock);
 	exp_obj->openers--;
+	delete = exp_obj->deleting && !exp_obj->openers;
 	mutex_unlock(&exp_obj->openers_lock);
+
+	/* Not here: del_gendisk() waits for the release to return */
+	if (delete)
+		queue_work(exp_obj_global.delete_wq, &exp_obj->delete_work);
 }
 
 static const struct block_device_operations _cas_exp_obj_ops = {
@@ -329,6 +346,15 @@ static const struct attribute_group device_attr_group = {
 	.name = "device",
 };
 
+static void _cas_exp_obj_delete_work(struct work_struct *work)
+{
+	struct cas_exp_obj *exp_obj = container_of(work, struct cas_exp_obj,
+			delete_work);
+
+	cas_exp_obj_dismantle(exp_obj);
+	cas_exp_obj_destroy(exp_obj);
+}
+
 int cas_exp_obj_create(struct cas_exp_obj **exp_obj, struct cas_disk *dsk,
 		const char *dev_name, struct module *owner,
 		struct cas_exp_obj_ops *ops, void *priv)
@@ -368,6 +394,7 @@ int cas_exp_obj_create(struct cas_exp_obj **exp_obj, struct cas_disk *dsk,
 
 	mutex_init(&tmp_exp_obj->openers_lock);
 	init_rwsem(&tmp_exp_obj->ops_sem);
+	INIT_WORK(&tmp_exp_obj->delete_work, _cas_exp_obj_delete_work);
 
 	tmp_exp_obj->dev_name = kstrdup(dev_name, GFP_KERNEL);
 	if (!tmp_exp_obj->dev_name) {
@@ -515,6 +542,32 @@ void cas_exp_obj_destroy(struct cas_exp_obj *exp_obj)
 	module_put(owner);
 }
 EXPORT_SYMBOL(cas_exp_obj_destroy);
+
+/*
+ * Fail the I/O of the exported object, so that its openers can close it, and
+ * dismantle it: right away if it isn't open, otherwise on its last close.
+ * Until then it keeps its name and refuses new openers.
+ */
+void cas_exp_obj_delete(struct cas_exp_obj *exp_obj)
+{
+	bool now;
+
+	mutex_lock(&exp_obj->openers_lock);
+	exp_obj->claimed = true;
+	mutex_unlock(&exp_obj->openers_lock);
+
+	cas_exp_obj_set_error(exp_obj);
+	if (cas_exp_obj_is_frozen(exp_obj))
+		cas_exp_obj_unfreeze_queue(exp_obj);
+
+	mutex_lock(&exp_obj->openers_lock);
+	exp_obj->deleting = true;
+	now = !exp_obj->openers;
+	mutex_unlock(&exp_obj->openers_lock);
+
+	if (now)
+		_cas_exp_obj_delete_work(&exp_obj->delete_work);
+}
 
 int cas_exp_obj_lock(struct cas_exp_obj *exp_obj)
 {

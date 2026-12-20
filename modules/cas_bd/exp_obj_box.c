@@ -83,11 +83,7 @@ int cas_exp_obj_box_delete(const char *dev_name)
 		if (!strcmp(exp_obj->dev_name, dev_name)) {
 			list_del(&exp_obj->list);
 			mutex_unlock(&box_mutex);
-			cas_exp_obj_set_error(exp_obj);
-			if (cas_exp_obj_is_frozen(exp_obj))
-				cas_exp_obj_unfreeze_queue(exp_obj);
-			cas_exp_obj_dismantle(exp_obj);
-			cas_exp_obj_destroy(exp_obj);
+			cas_exp_obj_delete(exp_obj);
 			return 0;
 		}
 	}
