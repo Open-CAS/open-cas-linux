@@ -510,3 +510,44 @@ def test_disconnect_delete(disconnect_mode):
 
     with TestRun.step("Stop cache"):
         cache.stop()
+
+
+@pytest.mark.require_disk("cache", DiskTypeSet([DiskType.nand, DiskType.optane]))
+@pytest.mark.require_disk("core", DiskTypeLowerThan("cache"))
+def test_disconnect_delete_open():
+    """
+        title: Delete an open exported object after disconnect
+        description: |
+            Disconnect cache in pass-through mode with its exported object held open, delete
+            the exported object via cas_bd sysfs interface and close it.
+        pass_criteria:
+          - deleting an open exported object succeeds
+          - the exported object stays until it is closed, refusing new opens
+          - the exported object is gone once it is closed
+    """
+    with TestRun.step("Prepare devices"):
+        cache_part, core_parts = _prepare_devices()
+
+    with TestRun.step("Start WB cache and add core"):
+        cache = casadm.start_cache(cache_part, cache_mode=CacheMode.WB, force=True)
+        core = cache.add_core(core_parts[0])
+        dev_path = core.path
+        dev_name = f"cas{cache.cache_id}-{core.core_id}"
+
+    with TestRun.step("Hold the exported object open and disconnect cache"):
+        holder = TestRun.executor.run_in_background(f"sleep infinity < {dev_path}")
+        casadm.disconnect_cache(cache.cache_id, pass_through=True)
+
+    with TestRun.step("Delete the open exported object"):
+        TestRun.executor.run_expect_success(f"echo {dev_name} > /sys/module/cas_bd/delete")
+
+    with TestRun.step("Verify the exported object stays, refusing new opens"):
+        TestRun.executor.run_expect_success(f"test -b {dev_path}")
+        TestRun.executor.run_expect_fail(f"true < {dev_path}")
+
+    with TestRun.step("Close the exported object and verify it is gone"):
+        TestRun.executor.run_expect_success(f"kill {holder}")
+        TestRun.executor.wait_cmd_finish(holder)
+        TestRun.executor.run_expect_success(
+            f"for i in $(seq 10); do test -e {dev_path} || exit 0; sleep 1; done; exit 1"
+        )

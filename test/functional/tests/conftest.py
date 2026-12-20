@@ -9,6 +9,7 @@ import os
 import posixpath
 import re
 import sys
+import time
 import traceback
 from datetime import timedelta
 
@@ -337,9 +338,16 @@ def delete_hanging_exp_objs():
     sysfs_delete = "/sys/module/cas_bd/delete"
     if TestRun.executor.run(f"test -e {sysfs_delete}").exit_code != 0:
         return
-    output = TestRun.executor.run("ls /dev | grep '^cas' || true")
+    output = TestRun.executor.run("ls /dev | grep -E '^cas[0-9]+-[0-9]+$' || true")
     for name in output.stdout.split():
         TestRun.executor.run(f"echo {name} > {sysfs_delete}")
+    # An exported object deleted while open is gone once its openers, whose I/O now fails,
+    # close it
+    for _ in range(10):
+        output = TestRun.executor.run("ls /dev | grep -E '^cas[0-9]+-[0-9]+$' || true")
+        if not output.stdout.split():
+            return
+        time.sleep(1)
 
 
 def unmount_cas_devices():
