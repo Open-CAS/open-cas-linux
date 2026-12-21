@@ -144,6 +144,24 @@ def set_param_prefetch_readahead_cmd(
     return casadm_bin + command
 
 
+def set_param_prefetch_region_cmd(
+    cache_id: str,
+    region_size: str = None,
+    region_count: str = None,
+    max_io_size: str = None,
+    shortcut: bool = False,
+) -> str:
+    name = "prefetch-region"
+    command = _set_param_cmd(name=name, cache_id=cache_id, shortcut=shortcut)
+    if region_size is not None:
+        command += (" -s " if shortcut else " --region-size ") + region_size
+    if region_count is not None:
+        command += (" -c " if shortcut else " --region-count ") + region_count
+    if max_io_size is not None:
+        command += (" -m " if shortcut else " --max-io-size ") + max_io_size
+    return casadm_bin + command
+
+
 def set_param_cleaning_cmd(cache_id: str, policy: str, shortcut: bool = False) -> str:
     name = "cleaning"
     command = _set_param_cmd(name=name, cache_id=cache_id, shortcut=shortcut)
@@ -274,6 +292,16 @@ def get_param_prefetch_readahead_cmd(
     cache_id: str, output_format: str = None, shortcut: bool = False
 ) -> str:
     name = "prefetch-readahead"
+    command = _get_param_cmd(
+        name=name, cache_id=cache_id, output_format=output_format, shortcut=shortcut
+    )
+    return casadm_bin + command
+
+
+def get_param_prefetch_region_cmd(
+    cache_id: str, output_format: str = None, shortcut: bool = False
+) -> str:
+    name = "prefetch-region"
     command = _get_param_cmd(
         name=name, cache_id=cache_id, output_format=output_format, shortcut=shortcut
     )

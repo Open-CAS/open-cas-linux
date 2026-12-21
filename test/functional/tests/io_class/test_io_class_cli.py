@@ -47,10 +47,13 @@ def test_io_class_export_configuration():
             )
 
     with TestRun.LOGGER.step(
-        "Create and load random configuration file for up to 33 IO classes "
-        "with random names, allocation and priority values"
+        f"Create and load random configuration file for up to "
+        f"{ioclass_config.MAX_IO_CLASS_ID + 1} IO classes "
+        f"with random names, allocation and priority values"
     ):
-        random_list = IoClass.generate_random_ioclass_list(33)
+        random_list = IoClass.generate_random_ioclass_list(
+            ioclass_config.MAX_IO_CLASS_ID + 1
+        )
         IoClass.save_list_to_config_file(random_list, ioclass_config_path=ioclass_config_path)
         casadm.load_io_classes(cache.cache_id, ioclass_config_path)
 
@@ -86,7 +89,10 @@ def test_io_class_export_configuration():
                 f"Expected:{IoClass.list_to_csv(default_list)}"
             )
 
-    with TestRun.LOGGER.step("Load exported configuration file for 33 IO classes"):
+    with TestRun.LOGGER.step(
+        f"Load exported configuration file for "
+        f"{ioclass_config.MAX_IO_CLASS_ID + 1} IO classes"
+    ):
         casadm.load_io_classes(cache.cache_id, saved_config_path)
 
     with TestRun.LOGGER.step("Display IO class configuration - should be the same as created"):

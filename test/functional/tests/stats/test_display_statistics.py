@@ -100,14 +100,95 @@ block_stats = [
     "Writes to exported object [%]",
     "Total to/from exported object [4KiB Blocks]",
     "Total to/from exported object [%]",
-    "Prefetch core reads: readahead [4KiB Blocks]",
-    "Prefetch core reads: readahead [%]",
-    "Prefetch cache writes: readahead [4KiB Blocks]",
-    "Prefetch cache writes: readahead [%]",
-    "Cleaner cache reads [4KiB Blocks]",
-    "Cleaner cache reads [%]",
-    "Cleaner core writes [4KiB Blocks]",
-    "Cleaner core writes [%]"
+    "Prefetch reads from core [4KiB Blocks]",
+    "Prefetch reads from core [%]",
+    "Prefetch writes to cache [4KiB Blocks]",
+    "Prefetch writes to cache [%]",
+    "Cleaner reads from cache [4KiB Blocks]",
+    "Cleaner reads from cache [%]",
+    "Cleaner writes to core [4KiB Blocks]",
+    "Cleaner writes to core [%]"
+]
+
+prefetch_stats = [
+    "readahead: reads from core [4KiB Blocks]",
+    "readahead: reads from core [%]",
+    "readahead: writes to cache [4KiB Blocks]",
+    "readahead: writes to cache [%]",
+    "readahead: claimed by cache read (used) [4KiB Blocks]",
+    "readahead: claimed by cache read (used) [%]",
+    "readahead: claimed by pass-through [4KiB Blocks]",
+    "readahead: claimed by pass-through [%]",
+    "readahead: claimed by partial miss [4KiB Blocks]",
+    "readahead: claimed by partial miss [%]",
+    "readahead: claimed by write [4KiB Blocks]",
+    "readahead: claimed by write [%]",
+    "readahead: claimed before data landed [4KiB Blocks]",
+    "readahead: claimed before data landed [%]",
+    "readahead: evicted unclaimed [4KiB Blocks]",
+    "readahead: evicted unclaimed [%]",
+    "readahead: outstanding [4KiB Blocks]",
+    "readahead: outstanding [%]",
+    "readahead: demand blocks displaced [4KiB Blocks]",
+    "readahead: demand blocks displaced [%]",
+    "readahead: used coverage [4KiB Blocks]",
+    "readahead: used coverage [%]",
+    "readahead: predicted coverage [4KiB Blocks]",
+    "readahead: predicted coverage [%]",
+    "readahead: read amplification [4KiB Blocks]",
+    "readahead: read amplification [%]",
+    "region: reads from core [4KiB Blocks]",
+    "region: reads from core [%]",
+    "region: writes to cache [4KiB Blocks]",
+    "region: writes to cache [%]",
+    "region: claimed by cache read (used) [4KiB Blocks]",
+    "region: claimed by cache read (used) [%]",
+    "region: claimed by pass-through [4KiB Blocks]",
+    "region: claimed by pass-through [%]",
+    "region: claimed by partial miss [4KiB Blocks]",
+    "region: claimed by partial miss [%]",
+    "region: claimed by write [4KiB Blocks]",
+    "region: claimed by write [%]",
+    "region: claimed before data landed [4KiB Blocks]",
+    "region: claimed before data landed [%]",
+    "region: evicted unclaimed [4KiB Blocks]",
+    "region: evicted unclaimed [%]",
+    "region: outstanding [4KiB Blocks]",
+    "region: outstanding [%]",
+    "region: demand blocks displaced [4KiB Blocks]",
+    "region: demand blocks displaced [%]",
+    "region: used coverage [4KiB Blocks]",
+    "region: used coverage [%]",
+    "region: predicted coverage [4KiB Blocks]",
+    "region: predicted coverage [%]",
+    "region: read amplification [4KiB Blocks]",
+    "region: read amplification [%]",
+    "total: reads from core [4KiB Blocks]",
+    "total: reads from core [%]",
+    "total: writes to cache [4KiB Blocks]",
+    "total: writes to cache [%]",
+    "total: claimed by cache read (used) [4KiB Blocks]",
+    "total: claimed by cache read (used) [%]",
+    "total: claimed by pass-through [4KiB Blocks]",
+    "total: claimed by pass-through [%]",
+    "total: claimed by partial miss [4KiB Blocks]",
+    "total: claimed by partial miss [%]",
+    "total: claimed by write [4KiB Blocks]",
+    "total: claimed by write [%]",
+    "total: claimed before data landed [4KiB Blocks]",
+    "total: claimed before data landed [%]",
+    "total: evicted unclaimed [4KiB Blocks]",
+    "total: evicted unclaimed [%]",
+    "total: outstanding [4KiB Blocks]",
+    "total: outstanding [%]",
+    "total: demand blocks displaced [4KiB Blocks]",
+    "total: demand blocks displaced [%]",
+    "total: used coverage [4KiB Blocks]",
+    "total: used coverage [%]",
+    "total: predicted coverage [4KiB Blocks]",
+    "total: predicted coverage [%]",
+    "total: read amplification [4KiB Blocks]",
+    "total: read amplification [%]",
 ]
 
 error_stats = [
@@ -212,7 +293,8 @@ def test_core_config_stats():
 
 @pytest.mark.parametrize(
     "stat_filter",
-    [StatsFilter.usage, StatsFilter.req, StatsFilter.blk, StatsFilter.err],
+    [StatsFilter.usage, StatsFilter.req, StatsFilter.blk, StatsFilter.pf,
+     StatsFilter.err],
 )
 @pytest.mark.require_disk("cache", DiskTypeSet([DiskType.optane, DiskType.nand]))
 @pytest.mark.require_disk("core", DiskTypeLowerThan("cache"))
@@ -220,8 +302,8 @@ def test_cache_nonconfig_stats(stat_filter):
     """
         title: Test CAS statistics for cache device.
         description: |
-          Check CAS ability to display usage, request, block and error
-          statistics for cache device in every cache mode.
+          Check CAS ability to display usage, request, block, prefetch
+          and error statistics for cache device in every cache mode.
         pass_criteria:
           - All cache statistics can be retrieved.
           - No additional statistics are found.
@@ -254,7 +336,8 @@ def test_cache_nonconfig_stats(stat_filter):
 
 @pytest.mark.parametrize(
     "stat_filter",
-    [StatsFilter.usage, StatsFilter.req, StatsFilter.blk, StatsFilter.err],
+    [StatsFilter.usage, StatsFilter.req, StatsFilter.blk, StatsFilter.pf,
+     StatsFilter.err],
 )
 @pytest.mark.require_disk("cache", DiskTypeSet([DiskType.optane, DiskType.nand]))
 @pytest.mark.require_disk("core", DiskTypeLowerThan("cache"))
@@ -262,8 +345,8 @@ def test_core_nonconfig_stats(stat_filter):
     """
         title: Test CAS statistics for core device.
         description: |
-          Check CAS ability to display usage, request, block and error
-          statistics for core device in every cache mode.
+          Check CAS ability to display usage, request, block, prefetch
+          and error statistics for core device in every cache mode.
         pass_criteria:
           - All core statistics can be retrieved.
           - No additional statistics are found.
@@ -499,6 +582,8 @@ def validate_statistics_flat(device, stats, stat_filter, per_core: bool):
         current_stats = usage_stats
     if stat_filter == StatsFilter.blk:
         current_stats = block_stats
+    if stat_filter == StatsFilter.pf:
+        current_stats = prefetch_stats
     if stat_filter == StatsFilter.req:
         current_stats = request_stats
     if stat_filter == StatsFilter.err:

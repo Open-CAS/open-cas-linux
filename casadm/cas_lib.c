@@ -281,11 +281,18 @@ static struct name_to_val_mapping seq_cutoff_policy_names[] = {
 	{ NULL }
 };
 
+static struct name_to_val_mapping prefetch_policy_names[] = {
+	{ .short_name = "readahead", .value = ocf_pf_readahead },
+	{ .short_name = "region", .value = ocf_pf_region },
+	{ NULL }
+};
+
 static struct name_to_val_mapping stats_filters_names[] = {
 	{ .short_name = "conf", .value = STATS_FILTER_CONF },
 	{ .short_name = "usage", .value = STATS_FILTER_USAGE },
 	{ .short_name = "req", .value = STATS_FILTER_REQ },
 	{ .short_name = "blk", .value = STATS_FILTER_BLK },
+	{ .short_name = "pf", .value = STATS_FILTER_PREFETCH },
 	{ .short_name = "err", .value = STATS_FILTER_ERR },
 	{ .short_name = "all", .value = STATS_FILTER_ALL },
 	{ NULL }
@@ -428,10 +435,10 @@ inline const char *promotion_policy_to_name(uint8_t policy)
 	return val_to_short_name(policy, promotion_policy_names, "Unknown");
 }
 
-static struct name_to_val_mapping prefetch_policy_names[] = {
-	{ .short_name = "readahead", .value = ocf_pf_readahead },
-	{ NULL }
-};
+inline const char *prefetch_policy_to_name(uint8_t policy)
+{
+	return val_to_short_name(policy, prefetch_policy_names, "Unknown");
+}
 
 const char *prefetch_mask_to_name(uint8_t mask)
 {
@@ -442,12 +449,12 @@ const char *prefetch_mask_to_name(uint8_t mask)
 	if (mask == 0)
 		return "none";
 
-	for (i = 0; prefetch_policy_names[i].short_name; i++) {
-		if (mask & (1 << prefetch_policy_names[i].value)) {
+	for (i = 0; i < ocf_pf_num; i++) {
+		if (mask & (1 << i)) {
 			if (pos > 0)
 				buf[pos++] = ',';
 			pos += snprintf(buf + pos, sizeof(buf) - pos, "%s",
-					prefetch_policy_names[i].short_name);
+					prefetch_policy_to_name(i));
 		}
 	}
 
@@ -2532,20 +2539,46 @@ static inline int partition_get_line(CSVFILE *csv,
 	}
 	strncpy_s(cnfg->info[part_id].name, sizeof(cnfg->info[part_id].name),
 		  name, strnlen_s(name, sizeof(cnfg->info[part_id].name)));
-	if (0 == part_id && strcmp(name, "unclassified")) {
-		cas_printf(LOG_ERR, "IO class 0 must have the default name 'unclassified'\n");
-		return FAILURE;
-	}
-	if (OCF_IO_CLASS_PREFETCH == part_id &&
-			strcmp(name, OCF_IO_CLASS_PREFETCH_NAME)) {
+	if (part_id == OCF_IO_CLASS_UNCLASSIFIED &&
+			strcmp(name, OCF_IO_CLASS_UNCLASSIFIED_NAME)) {
 		cas_printf(LOG_ERR, "IO class %d must have the default name '%s'\n",
-				OCF_IO_CLASS_PREFETCH, OCF_IO_CLASS_PREFETCH_NAME);
+				OCF_IO_CLASS_UNCLASSIFIED,
+				OCF_IO_CLASS_UNCLASSIFIED_NAME);
 		return FAILURE;
 	}
-	if (OCF_IO_CLASS_PREFETCH != part_id &&
-			!strcmp(name, OCF_IO_CLASS_PREFETCH_NAME)) {
+	if (part_id != OCF_IO_CLASS_UNCLASSIFIED &&
+			!strcmp(name, OCF_IO_CLASS_UNCLASSIFIED_NAME)) {
 		cas_printf(LOG_ERR, "The name '%s' is reserved for IO class %d\n",
-				OCF_IO_CLASS_PREFETCH_NAME, OCF_IO_CLASS_PREFETCH);
+				OCF_IO_CLASS_UNCLASSIFIED_NAME,
+				OCF_IO_CLASS_UNCLASSIFIED);
+		return FAILURE;
+	}
+	if (part_id == OCF_IO_CLASS_PREFETCH_READAHEAD &&
+			strcmp(name, OCF_IO_CLASS_PREFETCH_READAHEAD_NAME)) {
+		cas_printf(LOG_ERR, "IO class %d must have the default name '%s'\n",
+				OCF_IO_CLASS_PREFETCH_READAHEAD,
+				OCF_IO_CLASS_PREFETCH_READAHEAD_NAME);
+		return FAILURE;
+	}
+	if (part_id != OCF_IO_CLASS_PREFETCH_READAHEAD &&
+			!strcmp(name, OCF_IO_CLASS_PREFETCH_READAHEAD_NAME)) {
+		cas_printf(LOG_ERR, "The name '%s' is reserved for IO class %d\n",
+				OCF_IO_CLASS_PREFETCH_READAHEAD_NAME,
+				OCF_IO_CLASS_PREFETCH_READAHEAD);
+		return FAILURE;
+	}
+	if (part_id == OCF_IO_CLASS_PREFETCH_REGION &&
+			strcmp(name, OCF_IO_CLASS_PREFETCH_REGION_NAME)) {
+		cas_printf(LOG_ERR, "IO class %d must have the default name '%s'\n",
+				OCF_IO_CLASS_PREFETCH_REGION,
+				OCF_IO_CLASS_PREFETCH_REGION_NAME);
+		return FAILURE;
+	}
+	if (part_id != OCF_IO_CLASS_PREFETCH_REGION &&
+			!strcmp(name, OCF_IO_CLASS_PREFETCH_REGION_NAME)) {
+		cas_printf(LOG_ERR, "The name '%s' is reserved for IO class %d\n",
+				OCF_IO_CLASS_PREFETCH_REGION_NAME,
+				OCF_IO_CLASS_PREFETCH_REGION);
 		return FAILURE;
 	}
 

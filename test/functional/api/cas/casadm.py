@@ -220,6 +220,30 @@ def set_param_prefetch_readahead(
     return output
 
 
+def set_param_prefetch_region(
+    cache_id: int,
+    region_size: Size = None,
+    region_count: int = None,
+    max_io_size: Size = None,
+    shortcut: bool = False,
+) -> Output:
+    _region_size = str(int(region_size.get_value(Unit.KibiByte))) if region_size else None
+    _max_io_size = str(int(max_io_size.get_value(Unit.KibiByte))) if max_io_size else None
+    _region_count = str(region_count) if region_count is not None else None
+    output = TestRun.executor.run(
+        set_param_prefetch_region_cmd(
+            cache_id=str(cache_id),
+            region_size=_region_size,
+            region_count=_region_count,
+            max_io_size=_max_io_size,
+            shortcut=shortcut,
+        )
+    )
+    if output.exit_code != 0:
+        raise CmdException("Error while setting region prefetch policy parameters.", output)
+    return output
+
+
 def set_param_cleaning(cache_id: int, policy: CleaningPolicy, shortcut: bool = False) -> Output:
     output = TestRun.executor.run(
         set_param_cleaning_cmd(cache_id=str(cache_id), policy=policy.name, shortcut=shortcut)
@@ -370,6 +394,20 @@ def get_param_prefetch_readahead(
     )
     if output.exit_code != 0:
         raise CmdException("Getting readahead prefetch policy params failed.", output)
+    return output
+
+
+def get_param_prefetch_region(
+    cache_id: int, output_format: OutputFormat = None, shortcut: bool = False
+) -> Output:
+    _output_format = output_format.name if output_format else None
+    output = TestRun.executor.run(
+        get_param_prefetch_region_cmd(
+            cache_id=str(cache_id), output_format=_output_format, shortcut=shortcut
+        )
+    )
+    if output.exit_code != 0:
+        raise CmdException("Getting region prefetch policy params failed.", output)
     return output
 
 

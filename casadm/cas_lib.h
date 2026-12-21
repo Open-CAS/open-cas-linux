@@ -105,17 +105,21 @@ enum output_format_t {
 #define STATS_FILTER_BLK (1 << 3)
 #define STATS_FILTER_ERR (1 << 4)
 #define STATS_FILTER_IOCLASS (1 << 5)
+#define STATS_FILTER_PREFETCH (1 << 6)
 #define STATS_FILTER_ALL (STATS_FILTER_CONF |	\
 			  STATS_FILTER_USAGE |	\
 			  STATS_FILTER_REQ |	\
 			  STATS_FILTER_BLK |	\
+			  STATS_FILTER_PREFETCH | \
 			  STATS_FILTER_ERR)
 #define STATS_FILTER_DEFAULT STATS_FILTER_ALL
 
-#define STATS_FILTER_COUNTERS (STATS_FILTER_REQ | STATS_FILTER_BLK | STATS_FILTER_ERR)
+#define STATS_FILTER_COUNTERS (STATS_FILTER_REQ | STATS_FILTER_BLK | \
+			       STATS_FILTER_PREFETCH | STATS_FILTER_ERR)
 
 const char *cleaning_policy_to_name(uint8_t policy);
 const char *promotion_policy_to_name(uint8_t policy);
+const char *prefetch_policy_to_name(uint8_t policy);
 const char *prefetch_mask_to_name(uint8_t mask);
 const char *cache_mode_to_name(uint8_t cache_mode);
 const char *get_cache_state_name(int cache_state, bool detached);
