@@ -32,12 +32,12 @@ void cas_exp_obj_box_deposit(struct cas_exp_obj *exp_obj)
 	mutex_lock(&box_mutex);
 	list_add_tail(&exp_obj->list, &box_list);
 	__module_get(THIS_MODULE);
-	mutex_lock(&exp_obj->openers_lock);
+	down_write(&exp_obj->ops_sem);
 	owner = exp_obj->owner;
 	exp_obj->owner = THIS_MODULE;
 	exp_obj->ops = &_cas_exp_obj_box_ops;
 	exp_obj->private = NULL;
-	mutex_unlock(&exp_obj->openers_lock);
+	up_write(&exp_obj->ops_sem);
 	module_put(owner);
 	mutex_unlock(&box_mutex);
 }
@@ -55,11 +55,11 @@ int cas_exp_obj_box_claim(struct cas_exp_obj **exp_obj, struct cas_disk *dsk,
 	list_for_each_entry(tmp_exp_obj, &box_list, list) {
 		if (tmp_exp_obj->dsk == dsk) {
 			list_del(&tmp_exp_obj->list);
-			mutex_lock(&tmp_exp_obj->openers_lock);
+			down_write(&tmp_exp_obj->ops_sem);
 			tmp_exp_obj->ops = ops;
 			tmp_exp_obj->private = priv;
 			tmp_exp_obj->owner = owner;
-			mutex_unlock(&tmp_exp_obj->openers_lock);
+			up_write(&tmp_exp_obj->ops_sem);
 			module_put(THIS_MODULE);
 			mutex_unlock(&box_mutex);
 			*exp_obj = tmp_exp_obj;
@@ -83,11 +83,7 @@ int cas_exp_obj_box_delete(const char *dev_name)
 		if (!strcmp(exp_obj->dev_name, dev_name)) {
 			list_del(&exp_obj->list);
 			mutex_unlock(&box_mutex);
-			cas_exp_obj_set_error(exp_obj);
-			if (cas_exp_obj_is_frozen(exp_obj))
-				cas_exp_obj_unfreeze_queue(exp_obj);
-			cas_exp_obj_dismantle(exp_obj);
-			cas_exp_obj_destroy(exp_obj);
+			cas_exp_obj_delete(exp_obj);
 			return 0;
 		}
 	}

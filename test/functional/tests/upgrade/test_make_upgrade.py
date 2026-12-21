@@ -547,10 +547,11 @@ def restore_installation():
     """Leave the DUT with the sources under test installed the regular way."""
     TestRun.executor.run("pkill -KILL -x fio")
     TestRun.executor.run("udevadm control --start-exec-queue")
-    try:
-        casadm.stop_all_caches()
-    except Exception as e:
-        TestRun.LOGGER.warning(f"Failed to stop caches: {e}")
+    if TestRun.executor.run("test -e /sys/module/cas_cache").exit_code == 0:
+        try:
+            casadm.stop_all_caches()
+        except Exception as e:
+            TestRun.LOGGER.warning(f"Failed to stop caches: {e}")
 
     # exported objects of disconnected caches stay with cas_bd
     TestRun.executor.run(
