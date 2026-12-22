@@ -2251,27 +2251,18 @@ static void calculate_min_ram_size(ocf_cache_t cache,
 	uint64_t volume_size;
 	int result;
 
-	ctx->min_free_ram = 0;
-
-	result = cache_mngt_create_cache_device_cfg(&ctx->device_cfg,
-			ctx->cache_path);
-	if (result)
-			goto end;
-
-	result = ocf_volume_open(ctx->device_cfg.volume,
-			ctx->device_cfg.volume_params);
-	if (result)
-		goto destroy_config;
-
-	volume_size = ocf_volume_get_length(ctx->device_cfg.volume);
-	ctx->min_free_ram = ocf_mngt_get_ram_needed(cache, volume_size);
-	ocf_volume_close(ctx->device_cfg.volume);
-
-destroy_config:
-	cache_mngt_destroy_cache_device_cfg(&ctx->device_cfg);
-end:
-	if (result)
+	/* Called from the management thread */
+	cas_scoped_with_init_fs() {
+		result = cas_volume_get_length_by_path(ctx->cache_path,
+				&volume_size);
+	}
+	if (result) {
+		ctx->min_free_ram = 0;
 		printk(KERN_WARNING "Cannot calculate amount of DRAM needed\n");
+		return;
+	}
+
+	ctx->min_free_ram = ocf_mngt_get_ram_needed(cache, volume_size);
 }
 
 static void _cache_mngt_attach_complete(ocf_cache_t cache, void *priv,
