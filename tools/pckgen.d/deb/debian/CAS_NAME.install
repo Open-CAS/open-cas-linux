@@ -2,6 +2,7 @@ etc/
 usr/lib/opencas/
 usr/lib/udev/
 usr/sbin/
+usr/share/man/
 var/
 utils/open-cas.shutdown usr/lib/systemd/system-shutdown/
 utils/open-cas.service usr/lib/systemd/system/

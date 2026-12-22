@@ -7,7 +7,11 @@ casadm \- create, and manage Open CAS instances
 \fBcasadm\fR <command> [options...]
 
 .SH COPYRIGHT
-Copyright(c) 2012-2021 by the Intel Corporation.
+Copyright(c) 2012-2022 Intel Corporation
+.br
+Copyright(c) 2022-2025 Huawei Technologies
+.br
+Copyright(c) 2026 Unvertical
 
 .SH DESCRIPTION
 Open Cache Acceleration Software (CAS) accelerates Linux applications by caching
@@ -273,7 +277,7 @@ limited; \fBalways\fR - the amount of dirty data is limited to \fB--max-dirty\fR
 .B -m, --max-dirty <MiB>
 Maximum amount of dirty data in cache in MiB <0-cache size> (default: 0), applied
 with the \fBalways\fR policy. While the cache holds that much dirty data, a write
-in a lazy write cache mode (Write-Back, Write-Only, Write-Through-First) that
+in a lazy write cache mode (Write-Back, Write-Only) that
 would make a cache line dirty is written through instead; a write to cache lines
 that are all dirty already is still written back. With 0 no data becomes dirty.
 It keeps the time needed to flush the cache bounded.

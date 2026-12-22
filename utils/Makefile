@@ -15,6 +15,8 @@ UDEV:=$(shell which udevadm)
 SYSTEMCTL := $(shell which systemctl)
 PYTHON3 := $(shell which python3)
 
+-include $(CURDIR)/../.metadata/cas_version
+
 ifneq "$(wildcard /usr/lib/systemd/system)" ""
 	SYSTEMD_DIR=/usr/lib/systemd/system
 else
@@ -25,8 +27,15 @@ endif
 all: manpage
 
 manpage:
-	gzip -k -f opencas.conf.5
-	gzip -k -f casctl.8
+ifeq ($(strip $(CAS_VERSION)),)
+	$(error "No version file")
+endif
+	sed -e 's/__CAS_VERSION__/$(CAS_VERSION)/' \
+		-e 's/__CAS_DATE__/$(firstword $(subst T, ,$(LAST_COMMIT_DATE)))/' \
+		opencas.conf.5 | gzip -n > opencas.conf.5.gz
+	sed -e 's/__CAS_VERSION__/$(CAS_VERSION)/' \
+		-e 's/__CAS_DATE__/$(firstword $(subst T, ,$(LAST_COMMIT_DATE)))/' \
+		casctl.8 | gzip -n > casctl.8.gz
 
 clean:
 	@rm -f opencas.conf.5.gz
