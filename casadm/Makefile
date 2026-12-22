@@ -1,6 +1,7 @@
 #
 # Copyright(c) 2012-2022 Intel Corporation
 # Copyright(c) 2025 Huawei Technologies
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
@@ -158,7 +159,12 @@ endif
 -include $(addprefix $(OBJDIR),$(OBJS:.o=.d))
 
 manpage:
-	gzip -k -f $(TARGET).8
+ifeq ($(strip $(CAS_VERSION)),)
+	$(error "No version file")
+endif
+	sed -e 's/__CAS_VERSION__/$(CAS_VERSION)/' \
+		-e 's/__CAS_DATE__/$(firstword $(subst T, ,$(LAST_COMMIT_DATE)))/' \
+		$(TARGET).8 | gzip -n > $(TARGET).8.gz
 
 clean:
 	@echo "  CLEAN "
