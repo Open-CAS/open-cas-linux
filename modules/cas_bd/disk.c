@@ -9,7 +9,6 @@
 #include <linux/slab.h>
 #include <linux/blkdev.h>
 #include <linux/fs.h>
-#include <linux/fs_struct.h>
 #include <linux/delay.h>
 #include <linux/blkpg.h>
 #include <linux/uaccess.h>

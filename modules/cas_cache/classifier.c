@@ -9,7 +9,6 @@
 #include "linux_kernel_version.h"
 #include "classifier.h"
 #include "classifier_defs.h"
-#include <linux/fs_struct.h>
 #include <linux/namei.h>
 
 /* Kernel log prefix */
