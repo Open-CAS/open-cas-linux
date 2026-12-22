@@ -63,7 +63,8 @@ int __init cas_init_exp_objs(void)
 	if (!exp_obj_global.kmem_cache)
 		goto error_kmem_cache;
 
-	exp_obj_global.delete_wq = alloc_workqueue("cas_exp_obj_delete", 0, 0);
+	exp_obj_global.delete_wq = alloc_workqueue("cas_exp_obj_delete",
+			CAS_WQ_PERCPU, 0);
 	if (!exp_obj_global.delete_wq)
 		goto error_delete_wq;
 
