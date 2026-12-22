@@ -3,6 +3,7 @@
 # Copyright(c) 2012-2022 Intel Corporation
 # Copyright(c) 2024 Huawei Technologies
 # Copyright(c) 2025 mchtech
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
@@ -24,6 +25,10 @@ add_function() {
 
 add_typedef() {
 	printf "typedef %s\n" $1 >> $DEFINE_FILE
+}
+
+add_include() {
+	printf "#include %s\n" $1 >> $DEFINE_FILE
 }
 
 __compile_module(){
