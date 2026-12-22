@@ -11,6 +11,12 @@ from connection.utils.output import Output
 from core.test_run import TestRun
 
 
+start_not_enough_memory = [
+    r"Not enough free RAM\.\nYou need at least \d+.\d+GB to start cache "
+    r"with cache line size equal \d+kB.\n"
+    r"Try with greater cache line size\."
+]
+
 attach_not_enough_memory = [
     r"Not enough free RAM\.\nYou need at least \d+.\d+GB to attach a device to cache "
     r"with cache line size equal \d+kB.\n"
@@ -284,12 +290,6 @@ missing_io_class_header_column = [
 ]
 
 unexpected_cls_option = [r"Option '--cache-line-size \(-x\)' is not allowed"]
-
-attach_not_enough_memory = [
-    r"Not enough free RAM\.\nYou need at least \d+.\d+GB to attach a device to cache "
-    r"with cache line size equal \d+kB.\n"
-    r"Try with greater cache line size\."
-]
 
 
 def check_stderr_msg(output: Output, expected_messages, negate=False):

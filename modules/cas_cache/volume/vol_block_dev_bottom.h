@@ -30,4 +30,6 @@ int cas_volume_open_by_bdev(ocf_volume_t *vol, struct block_device *bdev);
 
 void cas_volume_close(ocf_volume_t vol);
 
+int cas_volume_get_length_by_path(const char *path, uint64_t *length);
+
 #endif /* __VOL_BLOCK_DEV_BOTTOM_H__ */

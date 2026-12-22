@@ -71,10 +71,8 @@ static unsigned int block_dev_get_max_io_size(ocf_volume_t vol)
 	return queue_max_sectors(bd->bd_disk->queue) << SECTOR_SHIFT;
 }
 
-static uint64_t block_dev_get_byte_length(ocf_volume_t vol)
+static uint64_t bdev_get_byte_length(struct block_device *bd)
 {
-	struct cas_priv_bottom *priv_bottom = cas_get_priv_bottom(vol);
-	struct block_device *bd = priv_bottom->btm_bd;
 	uint64_t sector_length;
 
 	sector_length = (cas_bdev_whole(bd) == bd) ?
@@ -82,6 +80,27 @@ static uint64_t block_dev_get_byte_length(ocf_volume_t vol)
 			cas_bdev_nr_sectors(bd);
 
 	return sector_length << SECTOR_SHIFT;
+}
+
+static uint64_t block_dev_get_byte_length(ocf_volume_t vol)
+{
+	struct cas_priv_bottom *priv_bottom = cas_get_priv_bottom(vol);
+
+	return bdev_get_byte_length(priv_bottom->btm_bd);
+}
+
+int cas_volume_get_length_by_path(const char *path, uint64_t *length)
+{
+	cas_bdev_handle_t handle;
+
+	handle = cas_bdev_open_by_path(path, CAS_BLK_MODE_READ, NULL);
+	if (IS_ERR(handle))
+		return PTR_ERR(handle);
+
+	*length = bdev_get_byte_length(cas_bdev_get_from_handle(handle));
+	cas_bdev_release(handle, CAS_BLK_MODE_READ, NULL);
+
+	return 0;
 }
 
 /*

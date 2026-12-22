@@ -2251,27 +2251,18 @@ static void calculate_min_ram_size(ocf_cache_t cache,
 	uint64_t volume_size;
 	int result;
 
-	ctx->min_free_ram = 0;
-
-	result = cache_mngt_create_cache_device_cfg(&ctx->device_cfg,
-			ctx->cache_path);
-	if (result)
-			goto end;
-
-	result = ocf_volume_open(ctx->device_cfg.volume,
-			ctx->device_cfg.volume_params);
-	if (result)
-		goto destroy_config;
-
-	volume_size = ocf_volume_get_length(ctx->device_cfg.volume);
-	ctx->min_free_ram = ocf_mngt_get_ram_needed(cache, volume_size);
-	ocf_volume_close(ctx->device_cfg.volume);
-
-destroy_config:
-	cache_mngt_destroy_cache_device_cfg(&ctx->device_cfg);
-end:
-	if (result)
+	/* Called from the management thread */
+	cas_scoped_with_init_fs() {
+		result = cas_volume_get_length_by_path(ctx->cache_path,
+				&volume_size);
+	}
+	if (result) {
+		ctx->min_free_ram = 0;
 		printk(KERN_WARNING "Cannot calculate amount of DRAM needed\n");
+		return;
+	}
+
+	ctx->min_free_ram = ocf_mngt_get_ram_needed(cache, volume_size);
 }
 
 static void _cache_mngt_attach_complete(ocf_cache_t cache, void *priv,
@@ -2288,6 +2279,9 @@ static void _cache_mngt_attach_complete(ocf_cache_t cache, void *priv,
 					cache))->data;
 		printk(KERN_INFO "Succsessfully attached %s\n", path);
 	}
+
+	if (error == -OCF_ERR_NO_FREE_RAM)
+		calculate_min_ram_size(cache, ctx);
 
 	caller_status = _cache_mngt_async_callee_set_result(&ctx->async, error);
 	if (caller_status != -KCAS_ERR_WAITING_INTERRUPTED)
@@ -2684,7 +2678,8 @@ static void _cache_mngt_detach_cache_complete(ocf_cache_t cache, void *priv,
 }
 
 int cache_mngt_attach_device(const char *cache_name, size_t name_len,
-		const char *device, struct ocf_mngt_cache_attach_config *attach_cfg)
+		struct ocf_mngt_cache_attach_config *attach_cfg,
+		struct kcas_start_cache *cmd)
 {
 	struct _cache_mngt_attach_context *context;
 	ocf_cache_t cache;
@@ -2718,6 +2713,7 @@ int cache_mngt_attach_device(const char *cache_name, size_t name_len,
 	}
 
 	context->device_cfg = attach_cfg->device;
+	strscpy(context->cache_path, cmd->cache_path_name, MAX_STR_LEN);
 
 	_cache_mngt_async_context_init(&context->async);
 
@@ -2728,6 +2724,8 @@ int cache_mngt_attach_device(const char *cache_name, size_t name_len,
 	result = _cache_mngt_async_caller_set_result(&context->async, result);
 	if (result == -KCAS_ERR_WAITING_INTERRUPTED)
 		goto err_get;
+
+	cmd->min_free_ram = context->min_free_ram;
 
 	volume_set_no_merges_flag_helper(cache);
 

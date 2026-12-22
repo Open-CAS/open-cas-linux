@@ -5,15 +5,21 @@
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
+import re
+
 import pytest
 
 from api.cas import casadm
 from api.cas.cas_module import CasModule
-from api.cas.cli_messages import check_stderr_msg, attach_not_enough_memory
+from api.cas.cli_messages import (check_stderr_msg,
+                                  start_not_enough_memory,
+                                  attach_not_enough_memory,
+                                  )
 from connection.utils.output import CmdException
 from core.test_run import TestRun
 from storage_devices.disk import DiskTypeSet, DiskType, DiskTypeLowerThan
 from type_def.size import Unit, Size
+from test_tools.dmesg import get_dmesg
 from test_tools.os_tools import (drop_caches,
                                  is_kernel_module_loaded,
                                  load_kernel_module,
@@ -77,6 +83,57 @@ def test_insufficient_memory_for_cas_module():
 
 
 @pytest.mark.require_disk("cache", DiskTypeSet([DiskType.nand, DiskType.optane]))
+def test_start_cache_min_ram():
+    """
+    title: Test start cache with insufficient memory.
+    description: |
+        Check for valid message when starting cache with insufficient memory.
+    pass_criteria:
+      - CAS start operation fail due to insufficient RAM.
+      - Amount of needed RAM reported by casadm matches the one calculated by OCF.
+      - No system crash.
+    """
+
+    with TestRun.step("Prepare devices"):
+        cache_dev = TestRun.disks["cache"]
+        cache_dev.create_partitions([Size(100, Unit.GibiByte)])
+        cache_part = cache_dev.partitions[0]
+
+    with TestRun.step("Set RAM workload"):
+        disable_memory_affecting_functions()
+        allocate_memory(get_mem_available() - Size(1, Unit.GibiByte))
+
+    try:
+        with TestRun.step("Try to start cache"):
+            try:
+                TestRun.LOGGER.info(
+                    f"There is {get_mem_available().get_value(Unit.MebiByte):.0f} MiB "
+                    f"of available memory left"
+                )
+                casadm.start_cache(cache_part, force=True)
+                TestRun.fail(
+                    f"Cache started not as expected."
+                    f"{get_mem_available()} is enough memory to complete operation")
+            except CmdException as exc:
+                output = exc.output
+            check_stderr_msg(output, start_not_enough_memory)
+
+        with TestRun.step("Check amount of needed RAM reported by casadm"):
+            reported = re.search(r"You need at least (\d+\.\d+)GB", output.stderr).group(1)
+            needed = re.findall(r"Needed RAM: (\d+) B", get_dmesg())
+            if not needed:
+                TestRun.fail("No amount of needed RAM in dmesg")
+            expected = f"{Size(int(needed[-1])).get_value(Unit.GibiByte):.2f}"
+            if reported != expected:
+                TestRun.LOGGER.error(
+                    f"casadm reported {reported}GB of needed RAM, OCF calculated {expected}GB"
+                )
+    finally:
+        with TestRun.step("Unlock RAM memory"):
+            unmount_ramfs()
+
+
+@pytest.mark.require_disk("cache", DiskTypeSet([DiskType.nand, DiskType.optane]))
 @pytest.mark.require_disk("core", DiskTypeLowerThan("cache"))
 def test_attach_cache_min_ram():
     """
@@ -85,6 +142,7 @@ def test_attach_cache_min_ram():
         Check for valid message when attaching cache with insufficient memory.
     pass_criteria:
       - CAS attach operation fail due to insufficient RAM.
+      - Amount of needed RAM reported by casadm matches the one calculated by OCF.
       - No system crash.
     """
 
@@ -106,19 +164,31 @@ def test_attach_cache_min_ram():
         disable_memory_affecting_functions()
         allocate_memory(get_mem_available() - Size(100, Unit.MegaByte))
 
-    with TestRun.step("Try to attach cache"):
-        try:
-            TestRun.LOGGER.info(
-                f"There is {get_mem_available().unit.MebiByte.value} available memory left"
-            )
-            cache.attach(device=cache_part2, force=True)
-            TestRun.LOGGER.error(
-                f"Cache attached not as expected."
-                f"{get_mem_available()} is enough memory to complete operation")
+    try:
+        with TestRun.step("Try to attach cache"):
+            try:
+                TestRun.LOGGER.info(
+                    f"There is {get_mem_available().get_value(Unit.MebiByte):.0f} MiB "
+                    f"of available memory left"
+                )
+                cache.attach(device=cache_part2, force=True)
+                TestRun.fail(
+                    f"Cache attached not as expected."
+                    f"{get_mem_available()} is enough memory to complete operation")
+            except CmdException as exc:
+                output = exc.output
+            check_stderr_msg(output, attach_not_enough_memory)
 
-        except CmdException as exc:
-            check_stderr_msg(exc.output, attach_not_enough_memory)
-
-    with TestRun.step("Unlock RAM memory"):
-        unmount_ramfs()
-
+        with TestRun.step("Check amount of needed RAM reported by casadm"):
+            reported = re.search(r"You need at least (\d+\.\d+)GB", output.stderr).group(1)
+            needed = re.findall(r"Needed RAM: (\d+) B", get_dmesg())
+            if not needed:
+                TestRun.fail("No amount of needed RAM in dmesg")
+            expected = f"{Size(int(needed[-1])).get_value(Unit.GibiByte):.2f}"
+            if reported != expected:
+                TestRun.LOGGER.error(
+                    f"casadm reported {reported}GB of needed RAM, OCF calculated {expected}GB"
+                )
+    finally:
+        with TestRun.step("Unlock RAM memory"):
+            unmount_ramfs()

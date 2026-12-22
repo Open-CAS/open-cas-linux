@@ -72,7 +72,8 @@ int cache_mngt_connect_cache(struct ocf_mngt_cache_config *cfg,
 		struct kcas_start_cache *cmd);
 
 int cache_mngt_attach_device(const char *cache_name, size_t name_len,
-		const char *device, struct ocf_mngt_cache_attach_config *attach_cfg);
+		struct ocf_mngt_cache_attach_config *attach_cfg,
+		struct kcas_start_cache *cmd);
 
 int cache_mngt_exit_instance(const char *cache_name, size_t name_len,
 			int flush);
