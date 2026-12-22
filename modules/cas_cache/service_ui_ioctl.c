@@ -95,7 +95,7 @@ long cas_service_ioctl_ctrl(struct file *filp, unsigned int cmd,
 			RETURN_CMD_RESULT(cmd_info, arg, retval);
 
 		retval = cache_mngt_attach_device(cache_name, OCF_CACHE_NAME_SIZE,
-				cmd_info->cache_path_name, &attach_cfg);
+				&attach_cfg, cmd_info);
 
 		RETURN_CMD_RESULT(cmd_info, arg, retval);
 	}

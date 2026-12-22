@@ -2280,6 +2280,9 @@ static void _cache_mngt_attach_complete(ocf_cache_t cache, void *priv,
 		printk(KERN_INFO "Succsessfully attached %s\n", path);
 	}
 
+	if (error == -OCF_ERR_NO_FREE_RAM)
+		calculate_min_ram_size(cache, ctx);
+
 	caller_status = _cache_mngt_async_callee_set_result(&ctx->async, error);
 	if (caller_status != -KCAS_ERR_WAITING_INTERRUPTED)
 		return;
@@ -2675,7 +2678,8 @@ static void _cache_mngt_detach_cache_complete(ocf_cache_t cache, void *priv,
 }
 
 int cache_mngt_attach_device(const char *cache_name, size_t name_len,
-		const char *device, struct ocf_mngt_cache_attach_config *attach_cfg)
+		struct ocf_mngt_cache_attach_config *attach_cfg,
+		struct kcas_start_cache *cmd)
 {
 	struct _cache_mngt_attach_context *context;
 	ocf_cache_t cache;
@@ -2709,6 +2713,7 @@ int cache_mngt_attach_device(const char *cache_name, size_t name_len,
 	}
 
 	context->device_cfg = attach_cfg->device;
+	strscpy(context->cache_path, cmd->cache_path_name, MAX_STR_LEN);
 
 	_cache_mngt_async_context_init(&context->async);
 
@@ -2719,6 +2724,8 @@ int cache_mngt_attach_device(const char *cache_name, size_t name_len,
 	result = _cache_mngt_async_caller_set_result(&context->async, result);
 	if (result == -KCAS_ERR_WAITING_INTERRUPTED)
 		goto err_get;
+
+	cmd->min_free_ram = context->min_free_ram;
 
 	volume_set_no_merges_flag_helper(cache);
 
