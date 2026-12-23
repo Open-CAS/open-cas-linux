@@ -176,7 +176,7 @@ void env_refcnt_dec(struct env_refcnt *rc)
 
 	pcpu = get_cpu_ptr(rc->pcpu);
 
-	freeze = pcpu->freeze;
+	freeze = READ_ONCE(pcpu->freeze);
 
 	if (!freeze)
 		env_atomic64_dec(&pcpu->counter);
@@ -201,7 +201,7 @@ bool env_refcnt_inc(struct env_refcnt  *rc)
 
 	pcpu = get_cpu_ptr(rc->pcpu);
 
-	freeze = pcpu->freeze;
+	freeze = READ_ONCE(pcpu->freeze);
 
 	if (!freeze)
 		env_atomic64_inc(&pcpu->counter);
@@ -219,7 +219,9 @@ static void _env_refcnt_freeze_pcpu(struct env_refcnt_pcpu *pcpu, void *_ctx)
 {
 	struct env_refcnt_freeze_ctx *ctx = _ctx;
 
-	pcpu->freeze = true;
+	/* inc and dec may run in an interrupt on this CPU in between */
+	WRITE_ONCE(pcpu->freeze, true);
+	barrier();
 	env_atomic64_add(env_atomic64_read(&pcpu->counter), &ctx->sum);
 }
 
