@@ -104,6 +104,8 @@ int env_refcnt_init(struct env_refcnt *rc, const char *name, size_t name_len)
 	if (result)
 		goto cleanup_work;
 
+	mutex_init(&rc->freeze.mutex);
+
 	_env_refcnt_do_on_cpus(rc, _env_refcnt_init_pcpu, NULL);
 
 	rc->callback.pfn = NULL;
@@ -135,6 +137,7 @@ void env_refcnt_deinit(struct env_refcnt *rc)
 {
 	int cpu_no;
 
+	mutex_destroy(&rc->freeze.mutex);
 	env_spinlock_destroy(&rc->freeze.lock);
 
 	ENV_BUG_ON(env_atomic_read(&rc->notify.to_notify));
@@ -176,7 +179,7 @@ void env_refcnt_dec(struct env_refcnt *rc)
 
 	pcpu = get_cpu_ptr(rc->pcpu);
 
-	freeze = pcpu->freeze;
+	freeze = READ_ONCE(pcpu->freeze);
 
 	if (!freeze)
 		env_atomic64_dec(&pcpu->counter);
@@ -201,7 +204,7 @@ bool env_refcnt_inc(struct env_refcnt  *rc)
 
 	pcpu = get_cpu_ptr(rc->pcpu);
 
-	freeze = pcpu->freeze;
+	freeze = READ_ONCE(pcpu->freeze);
 
 	if (!freeze)
 		env_atomic64_inc(&pcpu->counter);
@@ -219,7 +222,9 @@ static void _env_refcnt_freeze_pcpu(struct env_refcnt_pcpu *pcpu, void *_ctx)
 {
 	struct env_refcnt_freeze_ctx *ctx = _ctx;
 
-	pcpu->freeze = true;
+	/* inc and dec may run in an interrupt on this CPU in between */
+	WRITE_ONCE(pcpu->freeze, true);
+	barrier();
 	env_atomic64_add(env_atomic64_read(&pcpu->counter), &ctx->sum);
 }
 
@@ -232,11 +237,14 @@ void env_refcnt_freeze(struct env_refcnt *rc)
 
 	env_atomic64_set(&ctx.sum, 0);
 
+	mutex_lock(&rc->freeze.mutex);
+
 	/* initiate freeze */
 	env_spinlock_lock_irqsave(&rc->freeze.lock, flags);
 	freeze_cnt = ++(rc->freeze.counter);
 	if (freeze_cnt > 1) {
 		env_spinlock_unlock_irqrestore(&rc->freeze.lock, flags);
+		mutex_unlock(&rc->freeze.mutex);
 		return;
 	}
 	rc->freeze.initializing = true;
@@ -251,6 +259,8 @@ void env_refcnt_freeze(struct env_refcnt *rc)
 	rc->freeze.initializing = false;
 	callback = (env_atomic64_read(&rc->freeze.countdown) == 0);
 	env_spinlock_unlock_irqrestore(&rc->freeze.lock, flags);
+
+	mutex_unlock(&rc->freeze.mutex);
 
 	/* if countdown finished trigger callback */
 	if (callback)
@@ -292,7 +302,8 @@ static void _env_refcnt_unfreeze_pcpu(struct env_refcnt_pcpu *pcpu, void *_ctx)
 	ENV_BUG_ON(!pcpu->freeze);
 
 	env_atomic64_set(&pcpu->counter, 0);
-	pcpu->freeze = false;
+	barrier();
+	WRITE_ONCE(pcpu->freeze, false);
 }
 
 void env_refcnt_unfreeze(struct env_refcnt *rc)
@@ -300,21 +311,26 @@ void env_refcnt_unfreeze(struct env_refcnt *rc)
 	int freeze_cnt;
 	unsigned long flags;
 
+	mutex_lock(&rc->freeze.mutex);
+
 	env_spinlock_lock_irqsave(&rc->freeze.lock, flags);
 	freeze_cnt = --(rc->freeze.counter);
 	env_spinlock_unlock_irqrestore(&rc->freeze.lock, flags);
 
 	ENV_BUG_ON(freeze_cnt < 0);
-	if (freeze_cnt > 0)
+	if (freeze_cnt > 0) {
+		mutex_unlock(&rc->freeze.mutex);
 		return;
+	}
 
-	ENV_BUG_ON(env_atomic64_read(&rc->freeze.countdown));
 	/* disarm callback */
 	env_atomic_set(&rc->callback.armed, 0);
 	smp_wmb();
 
 	/* notify CPUs about unfreeze */
 	_env_refcnt_do_on_cpus(rc, _env_refcnt_unfreeze_pcpu, NULL);
+
+	mutex_unlock(&rc->freeze.mutex);
 }
 
 bool env_refcnt_frozen(struct env_refcnt *rc)
