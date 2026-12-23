@@ -51,6 +51,9 @@ struct env_refcnt {
 		bool initializing;
 
 		env_spinlock lock;
+
+		/* serializes freeze and unfreeze */
+		struct mutex mutex;
 	} freeze;
 
 	struct {
