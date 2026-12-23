@@ -302,7 +302,8 @@ static void _env_refcnt_unfreeze_pcpu(struct env_refcnt_pcpu *pcpu, void *_ctx)
 	ENV_BUG_ON(!pcpu->freeze);
 
 	env_atomic64_set(&pcpu->counter, 0);
-	pcpu->freeze = false;
+	barrier();
+	WRITE_ONCE(pcpu->freeze, false);
 }
 
 void env_refcnt_unfreeze(struct env_refcnt *rc)
@@ -322,7 +323,6 @@ void env_refcnt_unfreeze(struct env_refcnt *rc)
 		return;
 	}
 
-	ENV_BUG_ON(env_atomic64_read(&rc->freeze.countdown));
 	/* disarm callback */
 	env_atomic_set(&rc->callback.armed, 0);
 	smp_wmb();
