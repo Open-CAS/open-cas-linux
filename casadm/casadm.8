@@ -213,6 +213,30 @@ Set cache line size for given cache instance, expressed in KiB. This
 can't be reconfigured runtime. Allowed values: {4,8,16,32,64}
 (default: 4)
 
+.TP
+.B --buffering-mode
+Start the cache in buffering mode, in which it is used like a page cache
+of its cores:
+.br
+\fB*\fR The cache metadata is volatile: the cache can't be loaded, and
+whatever it held is lost when it stops without flushing.
+.br
+\fB*\fR On the last close of the exported object of a core (e.g. unmount),
+the dirty data of the core is flushed and, unless \fB--last-close-purge\fR
+is disabled, its cached data is dropped, so a core that is used from another
+host in the meantime is never read stale. The close returns once that
+completes. If the flush fails, the dirty data stays in
+the cache and all I/O to the exported object fails.
+.br
+\fB*\fR A core holds dirty data only while an application has an I/O
+path session bound to it through /dev/cas_io (see
+/usr/include/opencas/cas_io.h), through which it requests checkpoints of the
+core. Without a session every write to the core is
+written through, so an application unaware of the cache is safe.
+.br
+\fB*\fR Disconnecting the cache (and thus in-flight upgrade) and detaching
+the cache device are not allowed.
+
 .SH Options that are valid with --stop-cache (-T) are:
 .TP
 .B -i, --cache-id <ID>
@@ -237,6 +261,7 @@ Available namespaces are:
 .br
 \fBseq-cutoff\fR - Sequential cutoff parameters.
 \fBdirty-limit\fR - Dirty data limit parameters.
+\fBbuffering\fR - Buffering mode parameters.
 \fBcleaning\fR - Cleaning policy parameters.
 \fBcleaning-alru\fR - Cleaning policy ALRU parameters.
 \fBcleaning-acp\fR - Cleaning policy ACP parameters.
@@ -281,6 +306,49 @@ in a lazy write cache mode (Write-Back, Write-Only) that
 would make a cache line dirty is written through instead; a write to cache lines
 that are all dirty already is still written back. With 0 no data becomes dirty.
 It keeps the time needed to flush the cache bounded.
+
+.SH Options that are valid with --set-param (-X) --name (-n) buffering are:
+Valid only for a cache started with \fB--buffering-mode\fR. The parameters
+are not persistent: a started cache has the defaults.
+
+.TP
+.B -i, --cache-id <ID>
+Identifier of cache instance <1-16384>.
+
+.TP
+.B --session-end-flush {enabled|disabled}
+When the last I/O path session of a core ends, the core goes back to writing
+all the data through to the core device. With \fBenabled\fR (default), the
+dirty data the core holds is flushed too, before the session end (e.g. the exit
+of the process holding the session) completes. With \fBdisabled\fR it is left
+to be flushed by the cleaning policy or on the last close of the exported
+object, so it is on the core device only if the application writes it again,
+as e.g. a database crash recovery does.
+
+.TP
+.B --last-close-purge {enabled|disabled}
+On the last close of the exported object of a core (e.g. unmount), the dirty
+data of the core is flushed. With \fBenabled\fR (default), the cached data of
+the core is then dropped, so the next open reads what is on the core device.
+With \fBdisabled\fR the cached data is kept and the next open reads it from
+the cache: use it only if the core device is never written while the exported
+object is closed, neither from another host nor from this one bypassing the
+cache. Otherwise the next open reads stale data with no error.
+
+.TP
+.B --checkpoint-target <NUMBER>
+Share of the duration of a core checkpoint the flush of the checkpoint is
+planned to finish at, the rest of the duration being a reserve <1-100>[%]
+(default: 90%).
+
+.TP
+.B --checkpoint-order {sequential|spread}
+Order the flush of a core checkpoint goes through the core address space in.
+With \fBsequential\fR (default) the flush writes the core device in the order
+of its addresses. With \fBspread\fR it writes runs of up to 64 KiB, each in a
+distant part of the core device from the previous one, which spreads the load
+over a backend that distributes the data of the device in objects, e.g. a Ceph
+RBD image.
 
 .SH Options that are valid with --set-param (-X) --name (-n) cleaning are:
 
@@ -378,6 +446,7 @@ Available namespaces are:
 .br
 \fBseq-cutoff\fR - Sequential cutoff parameters.
 \fBdirty-limit\fR - Dirty data limit parameters.
+\fBbuffering\fR - Buffering mode parameters.
 \fBcleaning\fR - Cleaning policy parameters.
 \fBcleaning-alru\fR - Cleaning policy ALRU parameters.
 \fBcleaning-acp\fR - Cleaning policy ACP parameters.
@@ -399,6 +468,16 @@ Identifier of core instance <0-4095> within given cache instance.
 Defines output format for parameter list. It can be either \fBtable\fR (default) or \fBcsv\fR.
 
 .SH Options that are valid with --get-param (-G) --name (-n) dirty-limit are:
+
+.TP
+.B -i, --cache-id <ID>
+Identifier of cache instance <1-16384>.
+
+.TP
+.B -o, --output-format {table|csv}
+Defines output format for parameter list. It can be either \fBtable\fR (default) or \fBcsv\fR.
+
+.SH Options that are valid with --get-param (-G) --name (-n) buffering are:
 
 .TP
 .B -i, --cache-id <ID>

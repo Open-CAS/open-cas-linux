@@ -1,6 +1,7 @@
 #
 # Copyright(c) 2022 Intel Corporation
 # Copyright(c) 2024 Huawei Technologies Co., Ltd.
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
@@ -66,7 +67,7 @@ def test_fuzzy_start_cache_flags(cache_mode, cache_line_size, unaligned_io, use_
         cache.stop()
 
     with TestRun.step("Prepare PeachFuzzer"):
-        valid_values = ["", "--load", "-l", "--force", "-f"]
+        valid_values = ["", "--load", "-l", "--force", "-f", "--buffering-mode"]
         fuzz_config = get_fuzz_config("flags.yml")
         PeachFuzzer.generate_config(fuzz_config)
         parameters = PeachFuzzer.generate_peach_fuzzer_parameters(TestRun.usr.fuzzy_iter_count)
@@ -112,3 +113,13 @@ def test_fuzzy_start_cache_flags(cache_mode, cache_line_size, unaligned_io, use_
             if output.exit_code == 0:
                 with TestRun.step("Stop cache"):
                     casadm.stop_cache(cache_id=cache_id)
+            if output.exit_code == 0 and param == "--buffering-mode":
+                with TestRun.step("Start and stop cache to have metadata to load"):
+                    casadm.start_cache(
+                        cache_dev=cache_disk.partitions[0],
+                        cache_mode=cache_mode,
+                        cache_line_size=cache_line_size,
+                        cache_id=cache_id,
+                        force=True,
+                        kernel_params=KernelParameters(unaligned_io, use_io_scheduler),
+                    ).stop()

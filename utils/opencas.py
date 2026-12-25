@@ -2,6 +2,7 @@
 # Copyright(c) 2012-2021 Intel Corporation
 # Copyright(c) 2025 Huawei Technologies Co., Ltd.
 # Copyright(c) 2025 Liyi Meng
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 import subprocess
@@ -62,7 +63,8 @@ class casadm:
 
     @classmethod
     def start_cache(
-        cls, device, cache_id=None, cache_mode=None, cache_line_size=None, load=False, force=False
+        cls, device, cache_id=None, cache_mode=None, cache_line_size=None, load=False, force=False,
+        buffering_mode=False
     ):
         cmd = [cls.casadm_path,
                '--start-cache',
@@ -77,6 +79,8 @@ class casadm:
             cmd += ['--load']
         if force:
             cmd += ['--force']
+        if buffering_mode:
+            cmd += ['--buffering-mode']
         return cls.run_cmd(cmd)
 
     @classmethod
@@ -270,6 +274,16 @@ class cas_config(object):
                 self.check_lazy_startup_valid(param_value)
             elif param_name == "target_failover_state":
                 self.check_failover_state_valid(param_value)
+            elif param_name == "buffering_mode":
+                self.check_buffering_mode_valid(param_value)
+            elif param_name == "session_end_flush":
+                self.check_session_end_flush_valid(param_value)
+            elif param_name == "last_close_purge":
+                self.check_last_close_purge_valid(param_value)
+            elif param_name == "checkpoint_target":
+                self.check_checkpoint_target_valid(param_value)
+            elif param_name == "checkpoint_order":
+                self.check_checkpoint_order_valid(param_value)
             else:
                 raise ValueError(f'{param_name} is invalid parameter name')
 
@@ -303,6 +317,37 @@ class cas_config(object):
         def check_lazy_startup_valid(self, lazy_startup):
             if lazy_startup not in ["true", "false"]:
                 raise ValueError('{0} is invalid lazy_startup value'.format(lazy_startup))
+
+        def check_buffering_mode_valid(self, buffering_mode):
+            if buffering_mode not in ["true", "false"]:
+                raise ValueError(f"{buffering_mode} is invalid buffering_mode value")
+            if (buffering_mode == "true" and
+                    self.params.get("target_failover_state") == "standby"):
+                raise ValueError("buffering_mode can't be used with standby")
+
+        def check_session_end_flush_valid(self, session_end_flush):
+            if session_end_flush not in ["enabled", "disabled"]:
+                raise ValueError(f"{session_end_flush} is invalid session_end_flush value")
+            if not self.is_buffering():
+                raise ValueError("session_end_flush requires buffering_mode=true")
+
+        def check_last_close_purge_valid(self, last_close_purge):
+            if last_close_purge not in ["enabled", "disabled"]:
+                raise ValueError(f"{last_close_purge} is invalid last_close_purge value")
+            if not self.is_buffering():
+                raise ValueError("last_close_purge requires buffering_mode=true")
+
+        def check_checkpoint_target_valid(self, checkpoint_target):
+            if not checkpoint_target.isdigit() or not 1 <= int(checkpoint_target) <= 100:
+                raise ValueError(f"{checkpoint_target} is invalid checkpoint_target value")
+            if not self.is_buffering():
+                raise ValueError("checkpoint_target requires buffering_mode=true")
+
+        def check_checkpoint_order_valid(self, checkpoint_order):
+            if checkpoint_order not in ["sequential", "spread"]:
+                raise ValueError(f"{checkpoint_order} is invalid checkpoint_order value")
+            if not self.is_buffering():
+                raise ValueError("checkpoint_order requires buffering_mode=true")
 
         def check_failover_state_valid(self, failover_state):
             if failover_state not in ["active", "standby"]:
@@ -344,6 +389,9 @@ class cas_config(object):
 
         def is_lazy(self):
             return self.params.get("lazy_startup", "false") == "true"
+
+        def is_buffering(self):
+            return self.params.get("buffering_mode", "false") == "true"
 
     class core_config(object):
         def __init__(self, cache_id, core_id, path, **params):
@@ -585,8 +633,37 @@ def start_cache(cache, load, force=False):
             cache_mode=cache.cache_mode if not load else None,
             cache_line_size=cache.params.get('cache_line_size') if not load else None,
             load=load,
-            force=force
+            force=force,
+            buffering_mode=cache.is_buffering()
         )
+
+
+def load_cache(cache):
+    """
+    Bring up a configured cache at startup. A cache in buffering mode has
+    volatile metadata, so instead of being loaded it is started anew,
+    configured, and gets the cores whose devices are already present.
+    """
+    if not cache.is_buffering():
+        start_cache(cache, load=True)
+        return
+
+    start_cache(cache, load=False)
+    configure_cache(cache)
+    for core in cache.cores.values():
+        if os.path.exists(core.device):
+            add_core(core, attach=False)
+
+
+def attach_core(core, cache):
+    """
+    Bring up a configured core at startup. A core of a cache in buffering mode
+    is added once the cache is started - by load_cache() if it isn't yet.
+    """
+    if not cache.is_buffering():
+        add_core(core, attach=True)
+    elif is_cache_started(cache):
+        add_core(core, attach=False)
 
 
 def configure_cache(cache):
@@ -602,6 +679,15 @@ def configure_cache(cache):
         casadm.io_class_load_config(
             cache_id=cache.cache_id, ioclass_file=cache.params["ioclass_file"]
         )
+    buffering_params = {
+        param: cache.params[param]
+        for param in [
+            "session_end_flush", "last_close_purge", "checkpoint_target", "checkpoint_order"
+        ]
+        if param in cache.params
+    }
+    if buffering_params:
+        casadm.set_param("buffering", cache_id=cache.cache_id, **buffering_params)
 
 
 def add_core(core, attach):
@@ -855,9 +941,9 @@ def wait_for_startup(timeout=300, interval=5):
     def start_device(dev):
         if os.path.exists(dev.device):
             if type(dev) is cas_config.core_config:
-                add_core(dev, attach=True)
+                attach_core(dev, config.caches[dev.cache_id])
             elif type(dev) is cas_config.cache_config:
-                start_cache(dev, load=True)
+                load_cache(dev)
 
     stop_time = time.time() + int(timeout)
 

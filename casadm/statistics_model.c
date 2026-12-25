@@ -632,6 +632,8 @@ int cache_stats_conf(int ctrl_fd, const struct kcas_cache_info *cache_info,
 		      prefetch_mask_to_name(cache_info->info.prefetch_mask));
 	print_kv_pair(outfile, "Cache line size", "%llu, [KiB]",
 		      cache_info->info.cache_line_size / KiB);
+	print_kv_pair(outfile, "Buffering Mode", "%s",
+		      cache_info->buffering_mode ? "Yes" : "No");
 
 	metadata_memory_footprint(cache_info->info.metadata_footprint,
 				  &value, &units);

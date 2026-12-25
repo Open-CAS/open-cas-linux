@@ -21,6 +21,7 @@ def start_cmd(
     force: bool = False,
     load: bool = False,
     shortcut: bool = False,
+    buffering_mode: bool = False,
 ) -> str:
     command = " -S" if shortcut else " --start-cache"
     command += (" -d " if shortcut else " --cache-device ") + cache_dev
@@ -34,6 +35,8 @@ def start_cmd(
         command += " -f" if shortcut else " --force"
     if load:
         command += " -l" if shortcut else " --load"
+    if buffering_mode:
+        command += " --buffering-mode"
     return casadm_bin + command
 
 
@@ -144,6 +147,27 @@ def set_param_prefetch_readahead_cmd(
     return casadm_bin + command
 
 
+def set_param_buffering_cmd(
+    cache_id: str,
+    session_end_flush: str = None,
+    last_close_purge: str = None,
+    checkpoint_target: str = None,
+    checkpoint_order: str = None,
+    shortcut: bool = False,
+) -> str:
+    name = "buffering"
+    command = _set_param_cmd(name=name, cache_id=cache_id, shortcut=shortcut)
+    if session_end_flush is not None:
+        command += " --session-end-flush " + session_end_flush
+    if last_close_purge is not None:
+        command += " --last-close-purge " + last_close_purge
+    if checkpoint_target is not None:
+        command += " --checkpoint-target " + checkpoint_target
+    if checkpoint_order is not None:
+        command += " --checkpoint-order " + checkpoint_order
+    return casadm_bin + command
+
+
 def set_param_cleaning_cmd(cache_id: str, policy: str, shortcut: bool = False) -> str:
     name = "cleaning"
     command = _set_param_cmd(name=name, cache_id=cache_id, shortcut=shortcut)
@@ -231,6 +255,19 @@ def get_param_seq_detect_cmd(
         shortcut=shortcut,
     )
     command += (" -j " if shortcut else " --core-id ") + core_id
+    return casadm_bin + command
+
+
+def get_param_buffering_cmd(
+    cache_id: str, output_format: str = None, shortcut: bool = False
+) -> str:
+    name = "buffering"
+    command = _get_param_cmd(
+        name=name,
+        cache_id=cache_id,
+        output_format=output_format,
+        shortcut=shortcut,
+    )
     return casadm_bin + command
 
 

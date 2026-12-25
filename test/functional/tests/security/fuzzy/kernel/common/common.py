@@ -1,6 +1,7 @@
 #
 # Copyright(c) 2022 Intel Corporation
 # Copyright(c) 2024 Huawei Technologies
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
@@ -51,6 +52,7 @@ def prepare_cas_instance(
     cleaning_policy: CleaningPolicy = None,
     mount_point: str = None,
     create_partition=True,
+    buffering_mode: bool = False,
 ):
     #  Change cleaning policy to default for Write Policy different than WB
     if cleaning_policy:
@@ -61,7 +63,13 @@ def prepare_cas_instance(
         cache_device = cache_device.partitions[0]
 
     cache = casadm.start_cache(
-        cache_device, cache_mode, cache_line_size, 1, True, kernel_params=kernel_params
+        cache_device,
+        cache_mode,
+        cache_line_size,
+        1,
+        True,
+        kernel_params=kernel_params,
+        buffering_mode=buffering_mode,
     )
     if cleaning_policy:
         cache.set_cleaning_policy(cleaning_policy)

@@ -63,6 +63,9 @@ struct cache_priv {
 	struct cas_classifier *classifier;
 	struct _cache_mngt_stop_context *stop_context;
 	atomic_t flush_interrupt_enabled;
+	bool buffering_mode;
+	bool session_end_flush;
+	bool last_close_purge;
 	ocf_queue_t mngt_queue;
 	void *attach_context;
 	struct cas_priv_top priv_top;

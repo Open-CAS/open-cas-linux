@@ -1005,7 +1005,8 @@ static int _verify_and_parse_volume_path(char *tgt_buf,
 
 static int _start_cache(uint16_t cache_id, unsigned int cache_init,
 		const char *cache_device, ocf_cache_mode_t cache_mode,
-		ocf_cache_line_size_t line_size, int force, bool start)
+		ocf_cache_line_size_t line_size, int force, bool buffering_mode,
+		bool start)
 {
 	int fd = 0;
 	struct kcas_start_cache cmd = {};
@@ -1031,6 +1032,7 @@ static int _start_cache(uint16_t cache_id, unsigned int cache_init,
 	cmd.caching_mode = cache_mode;
 	cmd.line_size = line_size;
 	cmd.force = (uint8_t)force;
+	cmd.buffering_mode = buffering_mode;
 	cmd.init_cache = cache_init;
 
 	status = run_ioctl_interruptible_retry(
@@ -1099,16 +1101,17 @@ static int _start_cache(uint16_t cache_id, unsigned int cache_init,
 
 int start_cache(uint16_t cache_id, unsigned int cache_init,
 		const char *cache_device, ocf_cache_mode_t cache_mode,
-		ocf_cache_line_size_t line_size, int force)
+		ocf_cache_line_size_t line_size, int force, bool buffering_mode)
 {
 	return _start_cache(cache_id, cache_init, cache_device, cache_mode,
-			line_size, force, true);
+			line_size, force, buffering_mode, true);
 }
 
 int attach_cache(uint16_t cache_id, const char *cache_device, int force)
 {
 	return _start_cache(cache_id, CACHE_INIT_NEW, cache_device,
-			ocf_cache_mode_none, ocf_cache_line_size_none, force, false);
+			ocf_cache_mode_none, ocf_cache_line_size_none, force,
+			false, false);
 }
 
 int detach_cache(uint16_t cache_id)
@@ -1605,7 +1608,9 @@ int cache_params_set(unsigned int cache_id, struct cas_param *params)
 		cmd.param_value = params[i].value;
 
 		if (run_ioctl(fd, KCAS_IOCTL_SET_CACHE_PARAM, &cmd) < 0) {
-			if (cmd.ext_err_code == OCF_ERR_CACHE_STANDBY)
+			if (cmd.ext_err_code == OCF_ERR_CACHE_STANDBY ||
+					cmd.ext_err_code ==
+					KCAS_ERR_NOT_BUFFERING_MODE)
 				print_err(cmd.ext_err_code);
 			close(fd);
 			return FAILURE;
@@ -1647,7 +1652,9 @@ int cache_params_get(unsigned int cache_id, struct cas_param *params,
 		if (run_ioctl(fd, KCAS_IOCTL_GET_CACHE_PARAM, &cmd) < 0) {
 			if (cmd.ext_err_code == OCF_ERR_CACHE_NOT_EXIST)
 				cas_printf(LOG_ERR, "Cache id %d not running\n", cache_id);
-			else if (cmd.ext_err_code == OCF_ERR_CACHE_STANDBY)
+			else if (cmd.ext_err_code == OCF_ERR_CACHE_STANDBY ||
+					cmd.ext_err_code ==
+					KCAS_ERR_NOT_BUFFERING_MODE)
 				print_err(cmd.ext_err_code);
 			else
 				cas_printf(LOG_ERR, "Can't get parameters\n");
@@ -3289,7 +3296,8 @@ int standby_init(int cache_id, ocf_cache_line_size_t line_size,
 			cache_device,
 			ocf_cache_mode_default,
 			line_size,
-			force);
+			force,
+			false);
 }
 
 int standby_load(int cache_id, ocf_cache_line_size_t line_size,
@@ -3300,7 +3308,8 @@ int standby_load(int cache_id, ocf_cache_line_size_t line_size,
 			cache_device,
 			ocf_cache_mode_none,
 			line_size,
-			0);
+			0,
+			false);
 }
 
 int standby_detach(int cache_id)

@@ -59,6 +59,7 @@ struct command_args{
 	int detach;
 	int no_flush;
 	int pass_through;
+	bool buffering_mode;
 	const char* cache_device;
 	const char* core_device;
 	uint32_t params_type;
@@ -277,6 +278,8 @@ int start_cache_command_handle_option(char *opt, const char **arg)
 {
 	if (!strcmp(opt, "force")) {
 		command_args_values.force = 1;
+	} else if (!strcmp(opt, "buffering-mode")) {
+		command_args_values.buffering_mode = true;
 	} else if (!strcmp(opt, "cache-id")) {
 		if (validate_str_num(arg[0], "cache id", OCF_CACHE_ID_MIN, OCF_CACHE_ID_MAX) == FAILURE)
 			return FAILURE;
@@ -334,6 +337,7 @@ static cli_option start_options[] = {
 	{'f', "force", "Force the creation of cache instance"},
 	{'c', "cache-mode", "Set cache mode from available: {"CAS_CLI_HELP_START_CACHE_MODES"} "CAS_CLI_HELP_START_CACHE_MODES_FULL"; without this parameter Write-Through will be set by default", 1, "NAME"},
 	{'x', "cache-line-size", CACHE_LINE_SIZE_DESC, 1, "NUMBER",  CLI_OPTION_DEFAULT_INT, 0, 0, ocf_cache_line_size_default / KiB},
+	{0, "buffering-mode", "Start cache in buffering mode with checkpoints enabled"},
 	{0}
 };
 
@@ -439,10 +443,12 @@ int handle_start()
 		if (command_args_values.force ||
 				command_args_values.line_size != ocf_cache_line_size_none ||
 				command_args_values.cache_mode != ocf_cache_mode_none ||
-				command_args_values.cache_id != OCF_CACHE_ID_INVALID) {
+				command_args_values.cache_id != OCF_CACHE_ID_INVALID ||
+				command_args_values.buffering_mode) {
 			cas_printf(LOG_ERR, "Use of 'load' with 'force', 'cache-id',"
-					" 'cache-mode' or 'cache-line-size'"
-					" simultaneously is forbidden.\n");
+					" 'cache-mode', 'cache-line-size' or"
+					" 'buffering-mode' simultaneously is"
+					" forbidden.\n");
 			return FAILURE;
 		}
 	} else {
@@ -465,7 +471,8 @@ int handle_start()
 			command_args_values.cache_device,
 			command_args_values.cache_mode,
 			command_args_values.line_size,
-			command_args_values.force);
+			command_args_values.force,
+			command_args_values.buffering_mode);
 
 	return status;
 }
@@ -719,6 +726,24 @@ static char *dirty_limit_policy_values[] = {
 	NULL,
 };
 
+static char *buffering_session_end_flush_values[] = {
+	[0] = "disabled",
+	[1] = "enabled",
+	NULL,
+};
+
+static char *buffering_last_close_purge_values[] = {
+	[0] = "disabled",
+	[1] = "enabled",
+	NULL,
+};
+
+static char *buffering_checkpoint_order_values[] = {
+	[ocf_checkpoint_order_sequential] = "sequential",
+	[ocf_checkpoint_order_spread] = "spread",
+	NULL,
+};
+
 static char *promotion_policy_type_values[] = {
 	[ocf_promotion_always] = "always",
 	[ocf_promotion_nhit] = "nhit",
@@ -827,6 +852,23 @@ static struct cas_param cas_cache_params[] = {
 	[cache_param_dirty_limit_max_dirty] = {
 		.name = "Max dirty data [MiB]",
 	},
+
+	/* Buffering mode */
+	[cache_param_buffering_session_end_flush] = {
+		.name = "Session end flush",
+		.value_names = buffering_session_end_flush_values,
+	},
+	[cache_param_buffering_last_close_purge] = {
+		.name = "Last close purge",
+		.value_names = buffering_last_close_purge_values,
+	},
+	[cache_param_buffering_checkpoint_target] = {
+		.name = "Checkpoint target [%]",
+	},
+	[cache_param_buffering_checkpoint_order] = {
+		.name = "Checkpoint order",
+		.value_names = buffering_checkpoint_order_values,
+	},
 	{0},
 };
 
@@ -868,6 +910,18 @@ static struct cas_param cas_cache_params[] = {
 	"writes over it that would make new cache lines dirty are written through, " \
 	"rewrites of dirty data are still written back <0-cache size>[MiB] " \
 	"(default: %d MiB)"
+
+#define BUFFERING_SESSION_END_FLUSH_DESC "Flush the dirty data of a core when " \
+	"its last I/O path session ends. " \
+	"Available values: {enabled|disabled} (default: enabled)"
+#define BUFFERING_LAST_CLOSE_PURGE_DESC "Purge the cached data of a core " \
+	"after flushing it on the last close of its exported object. " \
+	"Available values: {enabled|disabled} (default: enabled)"
+#define BUFFERING_CHECKPOINT_TARGET_DESC "Share of the duration of a core " \
+	"checkpoint its flush is planned to finish at <%d-%d>[%] (default: %d%)"
+#define BUFFERING_CHECKPOINT_ORDER_DESC "Order of the flush of a core " \
+	"checkpoint in the core address space. " \
+	"Available values: {sequential|spread} (default: sequential)"
 
 #define PREFETCH_READAHEAD_THRESHOLD_DESC "Readahead threshold - minimum sequential " \
 	"stream bytes before prefetching [KiB]"
@@ -911,6 +965,20 @@ static cli_namespace set_param_namespace = {
 			{'p', "policy", DIRTY_LIMIT_POLICY_DESC, 1, "POLICY", 0},
 			{'m', "max-dirty", DIRTY_LIMIT_MAX_DIRTY_DESC, 1, "MiB",
 				CLI_OPTION_DEFAULT_INT, 0, 0, 0},
+		CACHE_PARAMS_NS_END()
+
+		CACHE_PARAMS_NS_BEGIN("buffering", "Buffering mode parameters")
+			{0, "session-end-flush", BUFFERING_SESSION_END_FLUSH_DESC,
+				1, "VALUE", 0},
+			{0, "last-close-purge", BUFFERING_LAST_CLOSE_PURGE_DESC,
+				1, "VALUE", 0},
+			{0, "checkpoint-target", BUFFERING_CHECKPOINT_TARGET_DESC,
+				1, "NUMBER",
+				CLI_OPTION_RANGE_INT | CLI_OPTION_DEFAULT_INT,
+				OCF_CHECKPOINT_TARGET_MIN, OCF_CHECKPOINT_TARGET_MAX,
+				OCF_CHECKPOINT_TARGET_DEFAULT},
+			{0, "checkpoint-order", BUFFERING_CHECKPOINT_ORDER_DESC,
+				1, "VALUE", 0},
 		CACHE_PARAMS_NS_END()
 
 		CACHE_PARAMS_NS_BEGIN("cleaning", "Cleaning policy parameters")
@@ -1220,6 +1288,60 @@ int set_param_dirty_limit_handle_option(char *opt, const char **arg)
 	return SUCCESS;
 }
 
+int set_param_buffering_handle_option(char *opt, const char **arg)
+{
+	if (!strcmp(opt, "session-end-flush")) {
+		if (!strcmp("enabled", arg[0])) {
+			SET_CACHE_PARAM(cache_param_buffering_session_end_flush,
+					1);
+		} else if (!strcmp("disabled", arg[0])) {
+			SET_CACHE_PARAM(cache_param_buffering_session_end_flush,
+					0);
+		} else {
+			cas_printf(LOG_ERR, "Error: Invalid session end flush "
+					"value.\n");
+			return FAILURE;
+		}
+	} else if (!strcmp(opt, "last-close-purge")) {
+		if (!strcmp("enabled", arg[0])) {
+			SET_CACHE_PARAM(cache_param_buffering_last_close_purge,
+					1);
+		} else if (!strcmp("disabled", arg[0])) {
+			SET_CACHE_PARAM(cache_param_buffering_last_close_purge,
+					0);
+		} else {
+			cas_printf(LOG_ERR, "Error: Invalid last close purge "
+					"value.\n");
+			return FAILURE;
+		}
+	} else if (!strcmp(opt, "checkpoint-target")) {
+		if (validate_str_num(arg[0], "checkpoint target",
+				OCF_CHECKPOINT_TARGET_MIN,
+				OCF_CHECKPOINT_TARGET_MAX)) {
+			return FAILURE;
+		}
+
+		SET_CACHE_PARAM(cache_param_buffering_checkpoint_target,
+				strtoul(arg[0], NULL, 10));
+	} else if (!strcmp(opt, "checkpoint-order")) {
+		if (!strcmp("sequential", arg[0])) {
+			SET_CACHE_PARAM(cache_param_buffering_checkpoint_order,
+					ocf_checkpoint_order_sequential);
+		} else if (!strcmp("spread", arg[0])) {
+			SET_CACHE_PARAM(cache_param_buffering_checkpoint_order,
+					ocf_checkpoint_order_spread);
+		} else {
+			cas_printf(LOG_ERR, "Error: Invalid checkpoint order "
+					"value.\n");
+			return FAILURE;
+		}
+	} else {
+		return FAILURE;
+	}
+
+	return SUCCESS;
+}
+
 int set_param_promotion_handle_option(char *opt, const char **arg)
 {
 	if (!strcmp(opt, "policy")) {
@@ -1282,6 +1404,9 @@ int set_param_namespace_handle_option(char *namespace, char *opt, const char **a
 	} else if (!strcmp(namespace, "dirty-limit")) {
 		return cache_param_handle_option_generic(opt, arg,
 				set_param_dirty_limit_handle_option);
+	} else if (!strcmp(namespace, "buffering")) {
+		return cache_param_handle_option_generic(opt, arg,
+				set_param_buffering_handle_option);
 	} else if (!strcmp(namespace, "cleaning")) {
 		return cache_param_handle_option_generic(opt, arg,
 				set_param_cleaning_handle_option);
@@ -1346,6 +1471,7 @@ static cli_namespace get_param_namespace = {
 		GET_CACHE_PARAMS_NS("prefetch", "Prefetch policy parameters")
 		GET_CACHE_PARAMS_NS("prefetch-readahead", "Prefetch readahead parameters")
 		GET_CACHE_PARAMS_NS("dirty-limit", "Dirty data limit parameters")
+		GET_CACHE_PARAMS_NS("buffering", "Buffering mode parameters")
 		GET_CACHE_PARAMS_NS("cleaning", "Cleaning policy parameters")
 		GET_CACHE_PARAMS_NS("cleaning-alru", "Cleaning policy ALRU parameters")
 		GET_CACHE_PARAMS_NS("cleaning-acp", "Cleaning policy ACP parameters")
@@ -1392,6 +1518,13 @@ int get_param_namespace_handle_option(char *namespace, char *opt, const char **a
 	} else if (!strcmp(namespace, "dirty-limit")) {
 		SELECT_CACHE_PARAM(cache_param_dirty_limit_policy);
 		SELECT_CACHE_PARAM(cache_param_dirty_limit_max_dirty);
+		return cache_param_handle_option_generic(opt, arg,
+				get_param_handle_option);
+	} else if (!strcmp(namespace, "buffering")) {
+		SELECT_CACHE_PARAM(cache_param_buffering_session_end_flush);
+		SELECT_CACHE_PARAM(cache_param_buffering_last_close_purge);
+		SELECT_CACHE_PARAM(cache_param_buffering_checkpoint_target);
+		SELECT_CACHE_PARAM(cache_param_buffering_checkpoint_order);
 		return cache_param_handle_option_generic(opt, arg,
 				get_param_handle_option);
 	} else if (!strcmp(namespace, "cleaning")) {
