@@ -1368,10 +1368,19 @@ int cache_mngt_prepare_core_cfg(struct ocf_mngt_core_config *cfg,
 		if (!cache)
 			return -OCF_ERR_CACHE_NOT_EXIST;
 
+		result = _cache_mngt_read_lock_sync(cache);
+		if (result) {
+			ocf_mngt_cache_put(cache);
+			return result;
+		}
+
 		cache_priv = ocf_cache_get_priv(cache);
 		core_id = find_free_core_id(cache_priv->core_id_bitmap);
-		if (core_id == OCF_CORE_NUM)
+		ocf_mngt_cache_read_unlock(cache);
+		if (core_id == OCF_CORE_NUM) {
+			ocf_mngt_cache_put(cache);
 			return -OCF_ERR_INVAL;
+		}
 
 		cmd_info->core_id = core_id;
 	}
