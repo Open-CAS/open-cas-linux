@@ -367,6 +367,12 @@ static void _cas_cls_directory_resolve(struct cas_classifier *cls,
 	}
 }
 
+static void _cas_cls_directory_free(struct cas_cls_directory *ctx)
+{
+	kfree(ctx->pathname);
+	kfree(ctx);
+}
+
 /* Inode resolving work entry point */
 static void _cas_cls_directory_resolve_work(struct work_struct *work)
 {
@@ -375,6 +381,11 @@ static void _cas_cls_directory_resolve_work(struct work_struct *work)
 	ctx = container_of(work, struct cas_cls_directory, d_work.work);
 
 	_cas_cls_directory_resolve(ctx->cls, ctx);
+
+	if (atomic_read(&ctx->dead)) {
+		_cas_cls_directory_free(ctx);
+		return;
+	}
 
 	queue_delayed_work(ctx->cls->wq, &ctx->d_work,
 			msecs_to_jiffies(ctx->resolved ? 5000 : 1000));
@@ -461,6 +472,7 @@ static int _cas_cls_directory_ctr(struct cas_classifier *cls,
 
 	ctx->cls = cls;
 	ctx->resolved = 0;
+	atomic_set(&ctx->dead, 0);
 	ctx->pathname = kstrdup(data, GFP_KERNEL);
 	if (!ctx->pathname) {
 		kfree(ctx);
@@ -486,9 +498,14 @@ static void _cas_cls_directory_dtr(struct cas_classifier *cls,
 	if (!ctx)
 		return;
 
-	cancel_delayed_work_sync(&ctx->d_work);
-	kfree(ctx->pathname);
-	kfree(ctx);
+	/*
+	 * Don't wait for a running lookup: it may wait for a mount, which may
+	 * wait for the cache lock held by the caller
+	 */
+	if (cancel_delayed_work(&ctx->d_work))
+		_cas_cls_directory_free(ctx);
+	else
+		atomic_set(&ctx->dead, 1);
 }
 
 /* Core id test function */
