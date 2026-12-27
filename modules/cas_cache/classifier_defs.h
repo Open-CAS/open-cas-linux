@@ -149,6 +149,9 @@ struct cas_cls_directory {
 
 	/* Work item associated with resolving dir for this condition */
 	struct delayed_work d_work;
+
+	/* Condition destroyed while resolving, the work frees the context */
+	atomic_t dead;
 };
 
 #endif

@@ -111,6 +111,17 @@ static int blkdev_core_set_geometry(struct cas_exp_obj *exp_obj)
 
 	blk_stack_limits(&exp_q->limits, &core_q->limits, 0);
 
+	cas_queue_clear_unsupported_features(exp_q);
+
+	if (cas_queue_stable_writes(core_q) ||
+			cache_priv->device_properties.stable_writes) {
+		cas_queue_set_stable_writes(exp_q);
+	}
+
+	/* blkdev_bio_data_aligned() refuses smaller segments */
+	cas_queue_update_dma_alignment(exp_q,
+			queue_logical_block_size(exp_q) - 1);
+
 	/* We don't want to receive splitted requests*/
 	CAS_SET_QUEUE_CHUNK_SECTORS(exp_q, 0);
 
@@ -493,6 +504,11 @@ static int blkdev_cache_set_geometry(struct cas_exp_obj *exp_obj)
 	cas_cache_set_no_merges_flag(cache_q);
 
 	blk_stack_limits(&exp_q->limits, &cache_q->limits, 0);
+
+	cas_queue_clear_unsupported_features(exp_q);
+
+	if (cas_queue_stable_writes(cache_q))
+		cas_queue_set_stable_writes(exp_q);
 
 	/* We don't want to receive splitted requests*/
 	CAS_SET_QUEUE_CHUNK_SECTORS(exp_q, 0);

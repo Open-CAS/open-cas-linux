@@ -1351,6 +1351,9 @@ int cache_mngt_prepare_core_cfg(struct ocf_mngt_core_config *cfg,
 	if (strnlen(cmd_info->core_path_name, MAX_STR_LEN) >= MAX_STR_LEN)
 		return -OCF_ERR_INVAL;
 	
+	if (cmd_info->core_id > OCF_CORE_NUM)
+		return -OCF_ERR_INVAL;
+
 	if (cmd_info->try_add && cmd_info->core_id == OCF_CORE_NUM)
 		return -OCF_ERR_INVAL;
 	
@@ -1646,6 +1649,53 @@ put:
 	return result;
 }
 
+/*
+ * Without the cache locked for writing: dropping the cached data takes long
+ * with a big cache, and everything which needs the cache lock would wait
+ */
+static int _cache_mngt_remove_core_purge(ocf_cache_t cache,
+		struct kcas_remove_core *cmd)
+{
+	int result = 0;
+	ocf_core_t core;
+	bool core_active;
+
+	if (cmd->force_no_flush)
+		return 0;
+
+	/*
+	 * Getting cache for the second time is workaround to make purge error
+	 * handling easier and avoid dealing with synchronizing issues
+	 */
+	result = ocf_mngt_cache_get(cache);
+	if (result)
+		return result;
+
+	result = _cache_mngt_read_lock_sync(cache);
+	if (result)
+		goto put;
+
+	result = get_core_by_id(cache, cmd->core_id, &core);
+	if (result < 0)
+		goto unlock;
+
+	core_active = (ocf_core_get_state(core) == ocf_core_state_active);
+
+	if (!core_active) {
+		result = -OCF_ERR_CORE_IN_INACTIVE_STATE;
+		goto unlock;
+	}
+
+	return _cache_mngt_core_purge_sync(core, true,
+				_cache_read_unlock_put_cmpl);
+
+unlock:
+	ocf_mngt_cache_read_unlock(cache);
+put:
+	ocf_mngt_cache_put(cache);
+	return result;
+}
+
 static void _cache_mngt_generic_complete(void *priv, int error)
 {
 	struct _cache_mngt_sync_context *context = priv;
@@ -1724,7 +1774,15 @@ int cache_mngt_remove_core_from_cache(struct kcas_remove_core *cmd)
 	if (result)
 		return result;
 
-	result = _cache_mngt_remove_core_flush(cache, cmd);
+	/* A detached core keeps its cached data */
+	if (cmd->detach) {
+		result = _cache_mngt_remove_core_flush(cache, cmd);
+	} else {
+		result = _cache_mngt_remove_core_purge(cache, cmd);
+		/* Lines in use stay, the removal drops them */
+		if (result == -OCF_ERR_AGAIN)
+			result = 0;
+	}
 	if (result)
 		goto put;
 
@@ -2461,6 +2519,8 @@ static void _cache_save_device_properties(ocf_cache_t cache)
 				CAS_CHECK_QUEUE_FLUSH(cache_q);
 	cache_priv->device_properties.fua =
 				CAS_CHECK_QUEUE_FUA(cache_q);
+	cache_priv->device_properties.stable_writes =
+				cas_queue_stable_writes(cache_q);
 }
 
 static int _cache_start_finalize(ocf_cache_t cache, int init_mode,
@@ -2683,7 +2743,7 @@ static void _cache_mngt_detach_cache_complete(ocf_cache_t cache, void *priv,
 
 	kfree(context);
 	ocf_mngt_cache_unlock(cache);
-	kfree(context);
+	ocf_mngt_cache_put(cache);
 }
 
 int cache_mngt_attach_device(const char *cache_name, size_t name_len,
@@ -3394,8 +3454,10 @@ int cache_mngt_detach_cache(const char *cache_name, size_t name_len)
 	if (status)
 		goto err_get_cache;
 
-	if (ocf_cache_is_running(cache))
+	if (ocf_cache_is_device_attached(cache) &&
+			!ocf_cache_is_standby(cache)) {
 		status = _cache_flush_with_lock(cache);
+	}
 	if (status)
 		goto err_flush;
 
@@ -3453,11 +3515,9 @@ int cache_mngt_exit_instance(const char *cache_name, size_t name_len, int flush)
 	 * this time, so we need to flush cache again after disabling
 	 * exported object. The second flush should be much faster.
 	*/
-	if (flush) {
-		if (ocf_cache_is_running(cache))
-			status = _cache_flush_with_lock(cache);
-		else if (ocf_mngt_cache_is_dirty(cache))
-			status = -ENODEV;
+	if (flush && ocf_cache_is_device_attached(cache) &&
+			!ocf_cache_is_standby(cache)) {
+		status = _cache_flush_with_lock(cache);
 	}
 	if (status)
 		goto put;
@@ -3494,13 +3554,9 @@ int cache_mngt_exit_instance(const char *cache_name, size_t name_len, int flush)
 	}
 
 	/* Flush cache again. This time we don't allow interruption. */
-	if (flush) {
-		if (ocf_cache_is_running(cache)) {
-			flush_status =
-				_cache_mngt_cache_flush_uninterruptible(cache);
-		} else if (ocf_mngt_cache_is_dirty(cache)) {
-			flush_status = -ENODEV;
-		}
+	if (flush && ocf_cache_is_device_attached(cache) &&
+			!ocf_cache_is_standby(cache)) {
+		flush_status = _cache_mngt_cache_flush_uninterruptible(cache);
 	}
 	context->flush_status = flush_status;
 
@@ -3716,7 +3772,7 @@ int cache_mngt_disconnect_cache(const char *cache_name, size_t name_len,
 
 	if (!no_flush) {
 		/* Flush remaining dirty data */
-		if (ocf_cache_is_running(cache))
+		if (ocf_cache_is_device_attached(cache))
 			status = _cache_flush_with_lock(cache);
 		if (status)
 			goto err_flush;
@@ -3737,11 +3793,11 @@ int cache_mngt_disconnect_cache(const char *cache_name, size_t name_len,
 	}
 
 	/*
-	 * Set passthrough and drain queues before waiting for IO and purging,
-	 * so no new cache IO can be submitted - cache must be empty on stop
+	 * Freeze before setting passthrough: a write submitted in between
+	 * would go to the core only, leaving the cached copy stale
 	 */
-	_cache_mngt_set_exp_objs_pt(cache);
 	_cache_mngt_freeze_exp_objs(cache);
+	_cache_mngt_set_exp_objs_pt(cache);
 
 	if (pass_through) {
 		/* Wait for all I/Os submitted to the cache to complete */

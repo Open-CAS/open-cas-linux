@@ -71,6 +71,7 @@ struct cache_priv {
 		struct queue_limits queue_limits;
 		bool fua;
 		bool flush;
+		bool stable_writes;
 	} device_properties;
 	ocf_queue_t io_queues[];
 };

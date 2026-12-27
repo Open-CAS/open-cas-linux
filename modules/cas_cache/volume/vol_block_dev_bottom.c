@@ -30,6 +30,7 @@ static int block_dev_open_object(ocf_volume_t vol, void *volume_params)
 {
 	struct cas_priv_bottom *priv_bottom = cas_get_priv_bottom(vol);
 	const struct ocf_volume_uuid *uuid = ocf_volume_get_uuid(vol);
+	struct block_device *bd;
 	struct cas_disk *dsk;
 
 	if (priv_bottom->opened_by_bdev) {
@@ -47,8 +48,28 @@ static int block_dev_open_object(ocf_volume_t vol, void *volume_params)
 		return error;
 	}
 
+	bd = cas_disk_get_blkdev(dsk);
+
+	/* Writes must be sequential in a zone */
+	if (cas_bdev_is_zoned(bd)) {
+		printk(KERN_ERR "%s is a zoned device, not supported\n",
+				(const char *)uuid->data);
+		cas_disk_release(dsk);
+		return -KCAS_ERR_DEVICE_NOT_SUPPORTED;
+	}
+
+	/* With 4 KiB cache lines writes can be smaller than the block */
+	if (bdev_logical_block_size(bd) > 4096) {
+		printk(KERN_ERR "%s has a logical block size of %u B, more than "
+				"4 KiB is not supported\n",
+				(const char *)uuid->data,
+				bdev_logical_block_size(bd));
+		cas_disk_release(dsk);
+		return -KCAS_ERR_DEVICE_NOT_SUPPORTED;
+	}
+
 	priv_bottom->dsk = dsk;
-	priv_bottom->btm_bd = cas_disk_get_blkdev(dsk);
+	priv_bottom->btm_bd = bd;
 
 	return 0;
 }
@@ -333,10 +354,9 @@ static void block_dev_forward_discard(ocf_volume_t volume,
 	max_discard_sectors =
 		min(q->limits.max_discard_sectors, UINT_MAX >> SECTOR_SHIFT);
 	max_discard_sectors -= max_discard_sectors % granularity;
-	if (unlikely(!max_discard_sectors)) {
-		ocf_forward_end(token, -OCF_ERR_INVAL);
-		return;
-	}
+	/* Less than the granularity: the block layer doesn't split it either */
+	if (unlikely(!max_discard_sectors))
+		max_discard_sectors = UINT_MAX >> SECTOR_SHIFT;
 
 	sects = bytes >> SECTOR_SHIFT;
 	start = addr >> SECTOR_SHIFT;

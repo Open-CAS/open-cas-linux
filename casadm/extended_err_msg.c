@@ -308,6 +308,11 @@ struct {
 		"Dirty data limit exceeds the cache size"
 	},
 	{
+		KCAS_ERR_DEVICE_NOT_SUPPORTED,
+		"Device not supported: zoned devices and devices with a "
+		"logical block size above 4 KiB can't be used"
+	},
+	{
 		KCAS_ERR_STANDBY_DETACHED,
 		"Cache device is already in standby detached state."
 	},
