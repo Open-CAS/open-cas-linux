@@ -2,6 +2,7 @@
 # Copyright(c) 2012-2021 Intel Corporation
 # Copyright(c) 2025 Huawei Technologies Co., Ltd.
 # Copyright(c) 2025 Liyi Meng
+# Copyright(c) 2026 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 import subprocess
@@ -233,8 +234,11 @@ class cas_config(object):
 
             params = dict()
             if len(values) > 3:
-                for param in values[3].lower().split(','):
+                for param in values[3].split(','):
                     param_name, param_value = param.split('=')
+                    param_name = param_name.lower()
+                    if param_name != 'ioclass_file':
+                        param_value = param_value.lower()
                     if param_name in params:
                         raise ValueError('Invalid cache configuration (repeated parameter')
                     params[param_name] = param_value
