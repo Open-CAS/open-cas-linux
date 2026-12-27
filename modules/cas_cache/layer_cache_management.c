@@ -3397,8 +3397,10 @@ int cache_mngt_detach_cache(const char *cache_name, size_t name_len)
 	if (status)
 		goto err_get_cache;
 
-	if (ocf_cache_is_running(cache))
+	if (ocf_cache_is_device_attached(cache) &&
+			!ocf_cache_is_standby(cache)) {
 		status = _cache_flush_with_lock(cache);
+	}
 	if (status)
 		goto err_flush;
 
@@ -3456,11 +3458,9 @@ int cache_mngt_exit_instance(const char *cache_name, size_t name_len, int flush)
 	 * this time, so we need to flush cache again after disabling
 	 * exported object. The second flush should be much faster.
 	*/
-	if (flush) {
-		if (ocf_cache_is_running(cache))
-			status = _cache_flush_with_lock(cache);
-		else if (ocf_mngt_cache_is_dirty(cache))
-			status = -ENODEV;
+	if (flush && ocf_cache_is_device_attached(cache) &&
+			!ocf_cache_is_standby(cache)) {
+		status = _cache_flush_with_lock(cache);
 	}
 	if (status)
 		goto put;
@@ -3497,13 +3497,9 @@ int cache_mngt_exit_instance(const char *cache_name, size_t name_len, int flush)
 	}
 
 	/* Flush cache again. This time we don't allow interruption. */
-	if (flush) {
-		if (ocf_cache_is_running(cache)) {
-			flush_status =
-				_cache_mngt_cache_flush_uninterruptible(cache);
-		} else if (ocf_mngt_cache_is_dirty(cache)) {
-			flush_status = -ENODEV;
-		}
+	if (flush && ocf_cache_is_device_attached(cache) &&
+			!ocf_cache_is_standby(cache)) {
+		flush_status = _cache_mngt_cache_flush_uninterruptible(cache);
 	}
 	context->flush_status = flush_status;
 
@@ -3719,7 +3715,7 @@ int cache_mngt_disconnect_cache(const char *cache_name, size_t name_len,
 
 	if (!no_flush) {
 		/* Flush remaining dirty data */
-		if (ocf_cache_is_running(cache))
+		if (ocf_cache_is_device_attached(cache))
 			status = _cache_flush_with_lock(cache);
 		if (status)
 			goto err_flush;
