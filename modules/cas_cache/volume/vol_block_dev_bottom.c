@@ -354,10 +354,9 @@ static void block_dev_forward_discard(ocf_volume_t volume,
 	max_discard_sectors =
 		min(q->limits.max_discard_sectors, UINT_MAX >> SECTOR_SHIFT);
 	max_discard_sectors -= max_discard_sectors % granularity;
-	if (unlikely(!max_discard_sectors)) {
-		ocf_forward_end(token, -OCF_ERR_INVAL);
-		return;
-	}
+	/* Less than the granularity: the block layer doesn't split it either */
+	if (unlikely(!max_discard_sectors))
+		max_discard_sectors = UINT_MAX >> SECTOR_SHIFT;
 
 	sects = bytes >> SECTOR_SHIFT;
 	start = addr >> SECTOR_SHIFT;
