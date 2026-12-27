@@ -111,6 +111,8 @@ static int blkdev_core_set_geometry(struct cas_exp_obj *exp_obj)
 
 	blk_stack_limits(&exp_q->limits, &core_q->limits, 0);
 
+	cas_queue_clear_unsupported_features(exp_q);
+
 	/* We don't want to receive splitted requests*/
 	CAS_SET_QUEUE_CHUNK_SECTORS(exp_q, 0);
 
@@ -493,6 +495,8 @@ static int blkdev_cache_set_geometry(struct cas_exp_obj *exp_obj)
 	cas_cache_set_no_merges_flag(cache_q);
 
 	blk_stack_limits(&exp_q->limits, &cache_q->limits, 0);
+
+	cas_queue_clear_unsupported_features(exp_q);
 
 	/* We don't want to receive splitted requests*/
 	CAS_SET_QUEUE_CHUNK_SECTORS(exp_q, 0);
