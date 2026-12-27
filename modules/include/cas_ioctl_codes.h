@@ -620,7 +620,10 @@ enum kcas_error {
 	/** Dirty data limit exceeds the cache size */
 	KCAS_ERR_DIRTY_LIMIT_EXCEEDS_CACHE_SIZE,
 
-	KCAS_ERR_MAX = KCAS_ERR_DIRTY_LIMIT_EXCEEDS_CACHE_SIZE,
+	/** Zoned device or logical block size above 4 KiB */
+	KCAS_ERR_DEVICE_NOT_SUPPORTED,
+
+	KCAS_ERR_MAX = KCAS_ERR_DEVICE_NOT_SUPPORTED,
 };
 
 #endif
