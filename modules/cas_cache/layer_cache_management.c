@@ -2683,7 +2683,7 @@ static void _cache_mngt_detach_cache_complete(ocf_cache_t cache, void *priv,
 
 	kfree(context);
 	ocf_mngt_cache_unlock(cache);
-	kfree(context);
+	ocf_mngt_cache_put(cache);
 }
 
 int cache_mngt_attach_device(const char *cache_name, size_t name_len,
