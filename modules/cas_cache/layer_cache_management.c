@@ -2464,6 +2464,8 @@ static void _cache_save_device_properties(ocf_cache_t cache)
 				CAS_CHECK_QUEUE_FLUSH(cache_q);
 	cache_priv->device_properties.fua =
 				CAS_CHECK_QUEUE_FUA(cache_q);
+	cache_priv->device_properties.stable_writes =
+				cas_queue_stable_writes(cache_q);
 }
 
 static int _cache_start_finalize(ocf_cache_t cache, int init_mode,
