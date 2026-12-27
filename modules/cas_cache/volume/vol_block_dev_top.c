@@ -113,6 +113,10 @@ static int blkdev_core_set_geometry(struct cas_exp_obj *exp_obj)
 
 	cas_queue_clear_unsupported_features(exp_q);
 
+	/* blkdev_bio_data_aligned() refuses smaller segments */
+	cas_queue_update_dma_alignment(exp_q,
+			queue_logical_block_size(exp_q) - 1);
+
 	/* We don't want to receive splitted requests*/
 	CAS_SET_QUEUE_CHUNK_SECTORS(exp_q, 0);
 
