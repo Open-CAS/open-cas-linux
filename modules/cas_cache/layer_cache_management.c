@@ -3740,11 +3740,11 @@ int cache_mngt_disconnect_cache(const char *cache_name, size_t name_len,
 	}
 
 	/*
-	 * Set passthrough and drain queues before waiting for IO and purging,
-	 * so no new cache IO can be submitted - cache must be empty on stop
+	 * Freeze before setting passthrough: a write submitted in between
+	 * would go to the core only, leaving the cached copy stale
 	 */
-	_cache_mngt_set_exp_objs_pt(cache);
 	_cache_mngt_freeze_exp_objs(cache);
+	_cache_mngt_set_exp_objs_pt(cache);
 
 	if (pass_through) {
 		/* Wait for all I/Os submitted to the cache to complete */
