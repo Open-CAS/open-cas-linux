@@ -295,17 +295,14 @@ static int _cache_mngt_cache_flush_uninterruptible(ocf_cache_t cache)
 {
 	int result;
 	struct _cache_mngt_sync_context context;
-	struct cache_priv *cache_priv = ocf_cache_get_priv(cache);
 
 	init_completion(&context.cmpl);
 	context.result = &result;
-	atomic_set(&cache_priv->flush_interrupt_enabled, 0);
 
-	ocf_mngt_cache_flush(cache, _cache_mngt_cache_flush_uninterruptible_complete,
+	ocf_mngt_cache_flush(cache, false,
+			_cache_mngt_cache_flush_uninterruptible_complete,
 			&context);
 	wait_for_completion(&context.cmpl);
-
-	atomic_set(&cache_priv->flush_interrupt_enabled, 1);
 
 	return result;
 }
@@ -332,7 +329,7 @@ static void _cache_mngt_cache_purge_complete(ocf_cache_t cache, void *priv,
  *		propagate error
  * other values - completion was called and operation failed
  */
-static int _cache_mngt_cache_purge_sync(ocf_cache_t cache,
+static int _cache_mngt_cache_purge_sync(ocf_cache_t cache, bool interruption,
 		void (*compl)(ocf_cache_t cache))
 {
 	int result;
@@ -348,7 +345,8 @@ static int _cache_mngt_cache_purge_sync(ocf_cache_t cache,
 	_cache_mngt_async_context_init(context);
 	context->compl_func = compl;
 
-	ocf_mngt_cache_purge(cache, _cache_mngt_cache_purge_complete, context);
+	ocf_mngt_cache_purge(cache, interruption,
+			_cache_mngt_cache_purge_complete, context);
 	result = wait_for_completion_interruptible(&context->cmpl);
 
 	result = _cache_mngt_async_caller_set_result(context, result);
@@ -399,7 +397,8 @@ static int _cache_mngt_core_purge_sync(ocf_core_t core, bool interruption,
 	_cache_mngt_async_context_init(context);
 	context->compl_func = compl;
 
-	ocf_mngt_core_purge(core, _cache_mngt_core_purge_complete, context);
+	ocf_mngt_core_purge(core, interruption,
+			_cache_mngt_core_purge_complete, context);
 	result = wait_for_completion_interruptible(&context->cmpl);
 
 	result = _cache_mngt_async_caller_set_result(context, result);
@@ -437,7 +436,6 @@ static int _cache_mngt_cache_flush_sync(ocf_cache_t cache, bool interruption,
 {
 	int result;
 	struct _cache_mngt_async_context *context;
-	struct cache_priv *cache_priv = ocf_cache_get_priv(cache);
 
 	context = kmalloc(sizeof(*context), GFP_KERNEL);
 	if (!context) {
@@ -448,9 +446,9 @@ static int _cache_mngt_cache_flush_sync(ocf_cache_t cache, bool interruption,
 
 	_cache_mngt_async_context_init(context);
 	context->compl_func = compl;
-	atomic_set(&cache_priv->flush_interrupt_enabled, interruption);
 
-	ocf_mngt_cache_flush(cache, _cache_mngt_cache_flush_complete, context);
+	ocf_mngt_cache_flush(cache, interruption,
+			_cache_mngt_cache_flush_complete, context);
 	result = wait_for_completion_interruptible(&context->cmpl);
 
 	result = _cache_mngt_async_caller_set_result(context, result);
@@ -459,8 +457,6 @@ static int _cache_mngt_cache_flush_sync(ocf_cache_t cache, bool interruption,
 		kfree(context);
 	else if (result == -KCAS_ERR_WAITING_INTERRUPTED && interruption)
 		ocf_mngt_cache_flush_interrupt(cache);
-
-	atomic_set(&cache_priv->flush_interrupt_enabled, 1);
 
 	return result;
 }
@@ -494,7 +490,6 @@ static int _cache_mngt_core_flush_sync(ocf_core_t core, bool interruption,
 	int result;
 	struct _cache_mngt_async_context *context;
 	ocf_cache_t cache = ocf_core_get_cache(core);
-	struct cache_priv *cache_priv = ocf_cache_get_priv(cache);
 
 	context = kmalloc(sizeof(*context), GFP_KERNEL);
 	if (!context) {
@@ -505,9 +500,9 @@ static int _cache_mngt_core_flush_sync(ocf_core_t core, bool interruption,
 
 	_cache_mngt_async_context_init(context);
 	context->compl_func = compl;
-	atomic_set(&cache_priv->flush_interrupt_enabled, interruption);
 
-	ocf_mngt_core_flush(core, _cache_mngt_core_flush_complete, context);
+	ocf_mngt_core_flush(core, interruption,
+			_cache_mngt_core_flush_complete, context);
 	result = wait_for_completion_interruptible(&context->cmpl);
 
 	result = _cache_mngt_async_caller_set_result(context, result);
@@ -516,8 +511,6 @@ static int _cache_mngt_core_flush_sync(ocf_core_t core, bool interruption,
 		kfree(context);
 	else if (result == -KCAS_ERR_WAITING_INTERRUPTED && interruption)
 		ocf_mngt_cache_flush_interrupt(cache);
-
-	atomic_set(&cache_priv->flush_interrupt_enabled, 1);
 
 	return result;
 }
@@ -539,18 +532,14 @@ static int _cache_mngt_core_flush_uninterruptible(ocf_core_t core)
 {
 	int result;
 	struct _cache_mngt_sync_context context;
-	ocf_cache_t cache = ocf_core_get_cache(core);
-	struct cache_priv *cache_priv = ocf_cache_get_priv(cache);
 
 	init_completion(&context.cmpl);
 	context.result = &result;
-	atomic_set(&cache_priv->flush_interrupt_enabled, 0);
 
-	ocf_mngt_core_flush(core, _cache_mngt_core_flush_uninterruptible_complete,
+	ocf_mngt_core_flush(core, false,
+			_cache_mngt_core_flush_uninterruptible_complete,
 			&context);
 	wait_for_completion(&context.cmpl);
-
-	atomic_set(&cache_priv->flush_interrupt_enabled, 1);
 
 	return result;
 }
@@ -863,7 +852,8 @@ int cache_mngt_purge_device(const char *cache_name, size_t name_len)
 		return result;
 	}
 
-	result = _cache_mngt_cache_purge_sync(cache, _cache_read_unlock_put_cmpl);
+	result = _cache_mngt_cache_purge_sync(cache, true,
+			_cache_read_unlock_put_cmpl);
 
 	return result;
 }
@@ -2398,8 +2388,6 @@ static int _cache_mngt_cache_priv_init(ocf_cache_t cache)
 		return -ENOMEM;
 	}
 
-	atomic_set(&cache_priv->flush_interrupt_enabled, 1);
-
 	ocf_cache_set_priv(cache, cache_priv);
 
 	return 0;
@@ -3806,7 +3794,7 @@ int cache_mngt_disconnect_cache(const char *cache_name, size_t name_len,
 			goto err_pt_frozen;
 
 		/* Purge cache metadata */
-		status = _cache_mngt_cache_purge_sync(cache, NULL);
+		status = _cache_mngt_cache_purge_sync(cache, false, NULL);
 		if (status)
 			goto err_pt_frozen;
 	}
@@ -4088,7 +4076,6 @@ int cache_mngt_list_caches(struct kcas_cache_list *list)
 int cache_mngt_interrupt_flushing(const char *cache_name, size_t name_len)
 {
 	ocf_cache_t cache;
-	struct cache_priv *cache_priv;
 	int result;
 
 	result = ocf_mngt_cache_get_by_name(cas_ctx, cache_name,
@@ -4096,10 +4083,7 @@ int cache_mngt_interrupt_flushing(const char *cache_name, size_t name_len)
 	if (result)
 		return result;
 
-	cache_priv = ocf_cache_get_priv(cache);
-
-	if (atomic_read(&cache_priv->flush_interrupt_enabled))
-		ocf_mngt_cache_flush_interrupt(cache);
+	ocf_mngt_cache_flush_interrupt(cache);
 
 	ocf_mngt_cache_put(cache);
 
