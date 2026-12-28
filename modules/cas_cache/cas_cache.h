@@ -72,6 +72,8 @@ struct cache_priv {
 		bool flush;
 		bool stable_writes;
 	} device_properties;
+	/* A flush or purge of the management API runs, one at a time */
+	atomic_t mngt_flush_busy;
 	ocf_queue_t io_queues[];
 };
 
