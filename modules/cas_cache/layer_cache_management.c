@@ -364,6 +364,8 @@ static int _cache_mngt_cache_purge_sync(ocf_cache_t cache, bool interruption,
 
 	if (result != -KCAS_ERR_WAITING_INTERRUPTED)
 		kfree(context);
+	else if (interruption)
+		ocf_mngt_cache_flush_interrupt(cache);
 
 	return result;
 }
@@ -427,6 +429,8 @@ static int _cache_mngt_core_purge_sync(ocf_core_t core, bool interruption,
 
 	if (result != -KCAS_ERR_WAITING_INTERRUPTED)
 		kfree(context);
+	else if (interruption)
+		ocf_mngt_cache_flush_interrupt(cache);
 
 	return result;
 }
