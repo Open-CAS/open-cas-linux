@@ -40,7 +40,8 @@ struct cas_exp_obj_ops {
 	 * exported object in the box waits for it. Thus it must not wait for
 	 * a lock held around the deposit, unless the exported object can't be
 	 * deposited.
-	 * A nonzero result makes the exported object fail all I/O.
+	 * A nonzero result is reported as a failure of the close, the exported
+	 * object stays usable.
 	 */
 	int (*last_close)(struct cas_exp_obj *exp_obj);
 };
