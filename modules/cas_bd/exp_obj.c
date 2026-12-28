@@ -195,6 +195,7 @@ CAS_BDEV_CLOSE(_cas_exp_obj_close, struct gendisk *gd)
 {
 	struct cas_exp_obj *exp_obj = gd->private_data;
 	bool delete;
+	int result = 0;
 
 	BUG_ON(exp_obj->openers == 0);
 
@@ -207,9 +208,14 @@ CAS_BDEV_CLOSE(_cas_exp_obj_close, struct gendisk *gd)
 	mutex_unlock(&exp_obj->openers_lock);
 
 	down_read(&exp_obj->ops_sem);
-	if (exp_obj->ops->last_close && exp_obj->ops->last_close(exp_obj))
-		cas_exp_obj_set_error(exp_obj);
+	if (exp_obj->ops->last_close)
+		result = exp_obj->ops->last_close(exp_obj);
 	up_read(&exp_obj->ops_sem);
+
+	if (result) {
+		printk(KERN_ERR "Last close of %s failed (%d)\n",
+				exp_obj->dev_name, result);
+	}
 
 	mutex_lock(&exp_obj->openers_lock);
 	exp_obj->openers--;
