@@ -726,6 +726,7 @@ static int _cache_mngt_cache_stop_sync(ocf_cache_t cache)
 
 	_cache_mngt_async_context_init(&context->async);
 	context->error = 0;
+	context->flush_status = 0;
 	context->cache = cache;
 
 	ocf_mngt_cache_stop(cache, _cache_mngt_cache_stop_complete, context);
