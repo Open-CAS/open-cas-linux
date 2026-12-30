@@ -1724,6 +1724,11 @@ static int _cache_mngt_remove_core_purge(ocf_cache_t cache,
 		goto unlock;
 	}
 
+	if (!ocf_cache_is_device_attached(cache)) {
+		result = 0;
+		goto unlock;
+	}
+
 	return _cache_mngt_core_purge_sync(core, true,
 				_cache_read_unlock_put_cmpl);
 
