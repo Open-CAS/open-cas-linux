@@ -214,10 +214,10 @@ def set_cleaning_policy_params(cache, cleaning_policy):
 
         case CleaningPolicy.alru:
             alru_params = FlushParametersAlru()
-            alru_params.wake_up_time = Time(seconds=10)
+            alru_params.wake_up_time = Time(seconds=1)
             alru_params.staleness_time = Time(seconds=2)
             alru_params.flush_max_buffers = 100
-            alru_params.activity_threshold = Time(milliseconds=1000)
+            alru_params.activity_threshold = Time(seconds=10)
             alru_params.dirty_ratio_threshold = 66
             alru_params.dirty_ratio_inertia = Size(66, Unit.MebiByte)
             cache.set_params_alru(alru_params)
