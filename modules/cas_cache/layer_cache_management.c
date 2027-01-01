@@ -2,7 +2,7 @@
 * Copyright(c) 2012-2022 Intel Corporation
 * Copyright(c) 2022      David Lee <live4thee@gmail.com>
 * Copyright(c) 2024-2025 Huawei Technologies
-* Copyright(c) 2026 Unvertical
+* Copyright(c) 2026-2027 Unvertical
 * SPDX-License-Identifier: BSD-3-Clause
 */
 
@@ -2668,14 +2668,14 @@ static int cache_mngt_check_bdev(struct ocf_mngt_cache_device_config *cfg,
 			printk(KERN_WARNING "New cache device block interval "
 					"doesn't line up with the previous one.\n");
 		}
-		if (CAS_CHECK_QUEUE_FLUSH(bdev->bd_disk->queue) !=
+		if (!!CAS_CHECK_QUEUE_FLUSH(bdev->bd_disk->queue) !=
 				cache_priv->device_properties.flush) {
 			reattach_properties_diff = true;
 			printk(KERN_WARNING "New cache device %s support flush "
 					"in contrary to the previous cache device.\n",
 					cache_priv->device_properties.flush ? "doesn't" : "does");
 		}
-		if (CAS_CHECK_QUEUE_FUA(bdev->bd_disk->queue) !=
+		if (!!CAS_CHECK_QUEUE_FUA(bdev->bd_disk->queue) !=
 				cache_priv->device_properties.fua) {
 			reattach_properties_diff = true;
 			printk(KERN_WARNING "New cache device %s support fua "
