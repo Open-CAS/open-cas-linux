@@ -32,6 +32,9 @@ def iow(nr, size):
     return (1 << 30) | (size << 16) | (0xCA << 8) | nr
 
 
+# ENOTSUP is the same number, and which name Python gives depends on its version
+errno.errorcode[errno.EOPNOTSUPP] = "EOPNOTSUPP"
+
 CAS_IO_BIND = iow(1, 4)
 CAS_IO_CHECKPOINT = iow(2, 4)
 
