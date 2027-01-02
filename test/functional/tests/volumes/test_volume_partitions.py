@@ -1,7 +1,7 @@
 #
 # Copyright(c) 2020-2022 Intel Corporation
 # Copyright(c) 2024-2025 Huawei Technologies Co., Ltd.
-# Copyright(c) 2026 Unvertical
+# Copyright(c) 2026-2027 Unvertical
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
@@ -14,6 +14,7 @@ from core.test_run import TestRun
 from storage_devices.partition import Partition
 from test_tools.disk_tools import PartitionTable, create_partitions
 from test_tools.fs_tools import Filesystem, create_random_test_file
+from test_tools.udev import Udev
 from type_def.size import Size, Unit
 
 mount_point = "/mnt/cas"
@@ -150,6 +151,7 @@ def test_partition_create_cas(partition_table, filesystem, cache_mode):
 
     with TestRun.step("Read partitions on core device."):
         TestRun.executor.run_expect_success("partprobe")
+        Udev.settle()
         for part in core.partitions:
             part.parent_device = core_dev
             new_part = Partition(part.parent_device, part.type, part.number, part.begin, part.end)
