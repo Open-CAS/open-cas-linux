@@ -52,7 +52,7 @@ config_marker = "# make upgrade test marker"
 # Checksums of every installed CAS file, to tell whether anything changed
 installed_files_checksums = (
     f"find {modules_dir} /lib/opencas /usr/lib/opencas /etc/opencas /usr/sbin/casadm "
-    f"/var/lib/opencas -type f -exec md5sum {{}} + 2>/dev/null | sort"
+    f"/usr/include/opencas /var/lib/opencas -type f -exec md5sum {{}} + 2>/dev/null | sort"
 )
 
 data_file = "/var/tmp/cas_make_upgrade_data"

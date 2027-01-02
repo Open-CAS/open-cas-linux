@@ -32,6 +32,14 @@ int cache_mngt_get_promotion_param(ocf_cache_t cache, ocf_promotion_t type,
 
 int cache_mngt_set_prefetch_policy(ocf_cache_t cache, ocf_pf_mask_t mask);
 
+int cache_mngt_core_session_bind(struct gendisk *disk, uint16_t cache_id,
+		uint16_t core_id, ocf_core_t *core);
+
+void cache_mngt_core_session_unbind(ocf_core_t core);
+
+
+int cache_mngt_core_last_close(ocf_core_t core);
+
 int cache_mngt_set_dirty_limit_policy(ocf_cache_t cache, uint32_t policy);
 
 int cache_mngt_get_dirty_limit_policy(ocf_cache_t cache, uint32_t *policy);

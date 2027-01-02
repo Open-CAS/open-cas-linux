@@ -18,6 +18,7 @@ class ParamName(Enum):
     prefetch_readahead = "prefetch-readahead"
     promotion = "promotion"
     promotion_nhit = "promotion-nhit"
+    buffering = "buffering"
 
     def __str__(self):
         return self.value

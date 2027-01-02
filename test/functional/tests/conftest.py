@@ -21,7 +21,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "..", "test-framework"))
 
 from core.test_run import Blocked
 from core.test_run_utils import TestRun
-from api.cas import installer
+from api.cas import cas_io, installer
 from api.cas import casadm
 from api.cas.cas_service import opencas_drop_in_directory
 from storage_devices.raid import Raid
@@ -175,6 +175,7 @@ def base_prepare(item):
 
                 InitConfig.create_default_init_config()
                 unmount_cas_devices()
+                end_cas_io_sessions()
                 casadm.stop_all_caches()
                 casadm.remove_all_detached_cores()
                 delete_hanging_exp_objs()
@@ -275,6 +276,7 @@ def pytest_runtest_teardown():
                 unmount_cas_devices()
 
                 if installer.check_if_installed():
+                    end_cas_io_sessions()
                     casadm.remove_all_detached_cores()
                     casadm.stop_all_caches()
                     delete_hanging_exp_objs()
@@ -332,6 +334,15 @@ def pytest_runtest_teardown():
                 TestRun.LOGGER.get_additional_logs()
     Log.destroy()
     TestRun.teardown()
+
+
+def end_cas_io_sessions():
+    # The brackets keep the pattern from matching the shell running it
+    pattern = cas_io.CLIENT_PATH.replace("cas_io", "[c]as_io")
+    TestRun.executor.run(f'pkill --signal=SIGKILL -f "{pattern}"')
+    TestRun.executor.run_expect_success(
+        f"""timeout 600 sh -c 'while pgrep -f "{pattern}"; do sleep 1; done'"""
+    )
 
 
 def delete_hanging_exp_objs():

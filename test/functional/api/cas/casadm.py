@@ -39,6 +39,7 @@ def start_cache(
     load: bool = False,
     shortcut: bool = False,
     kernel_params: KernelParameters = KernelParameters(),
+    buffering_mode: bool = False,
 ) -> Cache:
     if kernel_params != KernelParameters.read_current_settings():
         reload_kernel_module("cas_cache", kernel_params.get_parameter_dictionary())
@@ -60,6 +61,7 @@ def start_cache(
             force=force,
             load=load,
             shortcut=shortcut,
+            buffering_mode=buffering_mode,
         )
     )
 
@@ -220,6 +222,36 @@ def set_param_prefetch_readahead(
     return output
 
 
+def set_param_buffering(
+    cache_id: int,
+    session_end_flush: bool = None,
+    last_close_purge: bool = None,
+    checkpoint_target: int = None,
+    checkpoint_order: str = None,
+    shortcut: bool = False,
+) -> Output:
+    _session_end_flush = None
+    if session_end_flush is not None:
+        _session_end_flush = "enabled" if session_end_flush else "disabled"
+    _last_close_purge = None
+    if last_close_purge is not None:
+        _last_close_purge = "enabled" if last_close_purge else "disabled"
+    _checkpoint_target = str(checkpoint_target) if checkpoint_target is not None else None
+    output = TestRun.executor.run(
+        set_param_buffering_cmd(
+            cache_id=str(cache_id),
+            session_end_flush=_session_end_flush,
+            last_close_purge=_last_close_purge,
+            checkpoint_target=_checkpoint_target,
+            checkpoint_order=checkpoint_order,
+            shortcut=shortcut,
+        )
+    )
+    if output.exit_code != 0:
+        raise CmdException("Error while setting buffering mode parameters.", output)
+    return output
+
+
 def set_param_cleaning(cache_id: int, policy: CleaningPolicy, shortcut: bool = False) -> Output:
     output = TestRun.executor.run(
         set_param_cleaning_cmd(cache_id=str(cache_id), policy=policy.name, shortcut=shortcut)
@@ -370,6 +402,18 @@ def get_param_prefetch_readahead(
     )
     if output.exit_code != 0:
         raise CmdException("Getting readahead prefetch policy params failed.", output)
+    return output
+
+
+def get_param_buffering(cache_id: int, output_format: OutputFormat = None, shortcut: bool = False):
+    _output_format = output_format.name if output_format else None
+    output = TestRun.executor.run(
+        get_param_buffering_cmd(
+            cache_id=str(cache_id), output_format=_output_format, shortcut=shortcut
+        )
+    )
+    if output.exit_code != 0:
+        raise CmdException("Getting buffering mode parameters failed.", output)
     return output
 
 

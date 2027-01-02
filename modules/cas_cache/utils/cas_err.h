@@ -82,6 +82,8 @@ static struct cas_error_map_entry cas_error_map[] = {
 	{ KCAS_ERR_INACTIVE_CORE_IS_DIRTY,	ENODEV	},
 	{ KCAS_ERR_DIRTY_LIMIT_EXCEEDS_CACHE_SIZE, EINVAL },
 	{ KCAS_ERR_DEVICE_NOT_SUPPORTED,	EOPNOTSUPP },
+	{ KCAS_ERR_BUFFERING_MODE,		EOPNOTSUPP },
+	{ KCAS_ERR_NOT_BUFFERING_MODE,		EOPNOTSUPP },
 };
 
 /*******************************************/

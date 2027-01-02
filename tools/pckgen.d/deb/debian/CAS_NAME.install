@@ -1,4 +1,5 @@
 etc/
+usr/include/opencas/
 usr/lib/opencas/
 usr/lib/udev/
 usr/sbin/

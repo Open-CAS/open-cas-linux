@@ -210,6 +210,15 @@ static void print_core_conf(const struct kcas_core_info *info, FILE *outfile)
 	print_kv_pair(outfile, "Status", "%s",
 			get_core_state_name(info->state));
 
+	if (info->flush_error) {
+		print_kv_pair(outfile, "Flush Error", "%s (%s)",
+				cas_strerr(info->flush_error),
+				info->flush_error_last_close ?
+					"last close" : "session end");
+	} else {
+		print_kv_pair(outfile, "Flush Error", "-");
+	}
+
 	print_kv_pair(outfile, "Seq cutoff threshold", "%llu, [KiB]",
 				info->info.seq_cutoff_threshold / KiB);
 
@@ -632,6 +641,8 @@ int cache_stats_conf(int ctrl_fd, const struct kcas_cache_info *cache_info,
 		      prefetch_mask_to_name(cache_info->info.prefetch_mask));
 	print_kv_pair(outfile, "Cache line size", "%llu, [KiB]",
 		      cache_info->info.cache_line_size / KiB);
+	print_kv_pair(outfile, "Buffering Mode", "%s",
+		      cache_info->buffering_mode ? "Yes" : "No");
 
 	metadata_memory_footprint(cache_info->info.metadata_footprint,
 				  &value, &units);

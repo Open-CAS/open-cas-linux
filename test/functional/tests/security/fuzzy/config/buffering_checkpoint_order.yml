@@ -1,0 +1,10 @@
+- name: String
+  attributes:
+    name: CheckpointOrder
+    value: 'sequential'
+    mutable: 'true'
+  children:
+   - name: Hint
+     attributes:
+       name: ValidValues
+       value: 'sequential;spread'

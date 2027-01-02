@@ -195,6 +195,7 @@ class CacheConfigStats:
         self.cache_line_size = parse_value(
             value=stats_dict["Cache line size [KiB]"], unit_type=UnitType.kibibyte
         )
+        self.buffering_mode = stats_dict["Buffering Mode"] == "Yes"
         footprint_prefix = "Metadata Memory Footprint "
         footprint_key = next(k for k in stats_dict if k.startswith(footprint_prefix))
         self.metadata_memory_footprint = parse_value(
@@ -216,6 +217,7 @@ class CacheConfigStats:
         del stats_dict["Promotion Policy"]
         del stats_dict["Prefetch Policy"]
         del stats_dict["Cache line size [KiB]"]
+        del stats_dict["Buffering Mode"]
         del stats_dict[footprint_key]
         del stats_dict["Dirty for [s]"]
         del stats_dict["Dirty for"]
@@ -235,6 +237,7 @@ class CacheConfigStats:
             f"Promotion Policy: {self.promotion_policy}\n"
             f"Prefetch Policy: {self.prefetch_policy}\n"
             f"Cache line size: {self.cache_line_size}\n"
+            f"Buffering mode: {self.buffering_mode}\n"
             f"Metadata memory footprint: {self.metadata_memory_footprint}\n"
             f"Dirty for: {self.dirty_for}\n"
             f"Status: {self.status}\n"
@@ -255,6 +258,7 @@ class CacheConfigStats:
             and self.promotion_policy == other.promotion_policy
             and self.prefetch_policy == other.prefetch_policy
             and self.cache_line_size == other.cache_line_size
+            and self.buffering_mode == other.buffering_mode
             and self.metadata_memory_footprint == other.metadata_memory_footprint
             and self.dirty_for == other.dirty_for
             and self.status == other.status
@@ -274,6 +278,7 @@ class CoreConfigStats:
         )
         self.dirty_for = parse_value(value=stats_dict["Dirty for [s]"], unit_type=UnitType.seconds)
         self.status = stats_dict["Status"]
+        self.flush_error = stats_dict["Flush Error"]
         self.seq_cutoff_threshold = parse_value(
             value=stats_dict["Seq cutoff threshold [KiB]"], unit_type=UnitType.kibibyte
         )
@@ -287,6 +292,7 @@ class CoreConfigStats:
         del stats_dict["Dirty for [s]"]
         del stats_dict["Dirty for"]
         del stats_dict["Status"]
+        del stats_dict["Flush Error"]
         del stats_dict["Seq cutoff threshold [KiB]"]
         del stats_dict["Seq cutoff policy"]
 
@@ -299,6 +305,7 @@ class CoreConfigStats:
             f"Core size: {self.core_size}\n"
             f"Dirty for: {self.dirty_for}\n"
             f"Status: {self.status}\n"
+            f"Flush error: {self.flush_error}\n"
             f"Seq cutoff threshold: {self.seq_cutoff_threshold}\n"
             f"Seq cutoff policy: {self.seq_cutoff_policy}\n"
         )
@@ -313,6 +320,7 @@ class CoreConfigStats:
             and self.core_size == other.core_size
             and self.dirty_for == other.dirty_for
             and self.status == other.status
+            and self.flush_error == other.flush_error
             and self.seq_cutoff_threshold == other.seq_cutoff_threshold
             and self.seq_cutoff_policy == other.seq_cutoff_policy
         )

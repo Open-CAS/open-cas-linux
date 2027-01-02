@@ -313,6 +313,14 @@ struct {
 		"logical block size above 4 KiB can't be used"
 	},
 	{
+		KCAS_ERR_BUFFERING_MODE,
+		"Operation not supported for a cache in buffering mode"
+	},
+	{
+		KCAS_ERR_NOT_BUFFERING_MODE,
+		"Cache is not in buffering mode"
+	},
+	{
 		KCAS_ERR_STANDBY_DETACHED,
 		"Cache device is already in standby detached state."
 	},
